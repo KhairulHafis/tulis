@@ -6,7 +6,13 @@ import { DEFAULT_CONFIG } from "../config/config-defaults.js";
 import { findGit, type GitExecutable } from "../git/find-git.js";
 import { createGitRunner } from "../git/git-runner.js";
 import type { TreeListing } from "../git/list-tree.js";
-import { listDocs, selectDocs, type DocSelectionConfig } from "./list-docs.js";
+import {
+  comparePaths,
+  listDocs,
+  selectDocs,
+  sortByPath,
+  type DocSelectionConfig,
+} from "./list-docs.js";
 
 const T = 30_000;
 const ID = "a".repeat(40);
@@ -247,5 +253,20 @@ describe("listDocs with a real repo", () => {
     await expect(
       listDocs(createGitRunner(git, repo.dir), "HEAD", DEFAULT_CONFIG),
     ).rejects.toThrow();
+  });
+});
+
+describe("sortByPath", () => {
+  it("gives the same order as comparePaths, also above U+FFFF", () => {
+    const emoji = String.fromCodePoint(0x1f600);
+    const bmp = String.fromCodePoint(0xffee);
+    const paths = ["b", "a/b", "a-b", "a0", emoji, bmp, "a", "A", "é"];
+    const sorted = sortByPath(paths.map((path) => ({ path })));
+    expect(sorted.map((item) => item.path)).toEqual(
+      [...paths].sort(comparePaths),
+    );
+    expect(sorted.map((item) => item.path).indexOf(bmp)).toBeLessThan(
+      sorted.map((item) => item.path).indexOf(emoji),
+    );
   });
 });

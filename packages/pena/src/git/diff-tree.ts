@@ -23,6 +23,8 @@ export interface TreeDiff {
   /** Regular files only, in git's order. */
   readonly changes: readonly TreeChange[];
   readonly skipped: readonly SkippedTreeEntry[];
+  /** Every path the diff names, in git's order: files, links, submodules and unsafe paths alike. */
+  readonly paths: readonly string[];
 }
 
 const ZERO_MODE = "000000";
@@ -59,6 +61,7 @@ function checkSide(mode: string, id: string): TreeEntryKind | undefined {
 export function parseDiffTree(output: string): TreeDiff {
   const changes: TreeChange[] = [];
   const skipped: SkippedTreeEntry[] = [];
+  const paths: string[] = [];
   const parts = output.split("\0");
   // Only the single empty string after the final NUL is ignored.
   if (parts[parts.length - 1] === "") {
@@ -76,9 +79,13 @@ export function parseDiffTree(output: string): TreeDiff {
     const [, oldMode = "", newMode = "", oldId = "", newId = ""] = match;
     const oldKind = checkSide(oldMode, oldId);
     const newKind = checkSide(newMode, newId);
+    paths.push(path);
 
     if (!isSafeTreePath(path)) {
-      skipped.push({ path, reason: "unsafe-path" });
+      // A deleted entry is gone, as listTree would not list it.
+      if (newMode !== ZERO_MODE) {
+        skipped.push({ path, reason: "unsafe-path" });
+      }
       continue;
     }
     const oldFile = isRegularFile(oldKind);
@@ -102,7 +109,7 @@ export function parseDiffTree(output: string): TreeDiff {
       skipped.push({ path, reason: newLink });
     }
   }
-  return { changes, skipped };
+  return { changes, skipped, paths };
 }
 
 /** Lists the regular files added, modified or deleted between two commits, in git's order. Renames show as a delete plus an add. Rejects with Error if either commit is not a full object ID (before running git), and with GitCommandError if git fails. */

@@ -1,6 +1,14 @@
 import { randomBytes } from "node:crypto";
 import { constants } from "node:fs";
-import { lstat, mkdir, open, rename, rm } from "node:fs/promises";
+import {
+  lstat,
+  mkdir,
+  open,
+  readdir,
+  rename,
+  rm,
+  unlink,
+} from "node:fs/promises";
 import { join } from "node:path";
 import {
   checkRelativePath,
@@ -241,4 +249,78 @@ export async function removeFolderTree(
     }
   }
   await rm(current, { recursive: true, force: true });
+}
+
+/**
+ * Removes root/path when it is a regular file. false when it or a folder on
+ * the way is missing. Every folder on the way must be a real folder
+ * (SafePathError "not-a-real-folder"); a target that is a link or not a regular
+ * file throws SafePathError "not-a-file" and is left alone.
+ */
+export async function removeFile(
+  realRoot: string,
+  path: RelativePath,
+): Promise<boolean> {
+  checkRelativePath(path);
+  const fileName = path[path.length - 1];
+  if (fileName === undefined) {
+    throw new SafePathError("bad-name");
+  }
+  let current = realRoot;
+  for (const name of path.slice(0, -1)) {
+    current = join(current, name);
+    const state = await checkFolder(current);
+    if (state === null) {
+      return false;
+    }
+    if (!state) {
+      throw new SafePathError("not-a-real-folder");
+    }
+  }
+  const file = join(current, fileName);
+  try {
+    const info = await lstat(file);
+    if (!info.isFile()) {
+      throw new SafePathError("not-a-file");
+    }
+    await unlink(file);
+    return true;
+  } catch (error) {
+    if (isMissingError(error)) {
+      return false;
+    }
+    throw error;
+  }
+}
+
+/**
+ * Names inside root/path, sorted by code unit. undefined when it is missing.
+ * Every segment, the last included, must be a real folder, never a link
+ * (SafePathError "not-a-real-folder").
+ */
+export async function listFolder(
+  realRoot: string,
+  path: RelativePath,
+): Promise<readonly string[] | undefined> {
+  checkRelativePath(path);
+  let current = realRoot;
+  for (const name of path) {
+    current = join(current, name);
+    const state = await checkFolder(current);
+    if (state === null) {
+      return undefined;
+    }
+    if (!state) {
+      throw new SafePathError("not-a-real-folder");
+    }
+  }
+  try {
+    const names = await readdir(current);
+    return names.sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  } catch (error) {
+    if (isMissingError(error)) {
+      return undefined;
+    }
+    throw error;
+  }
 }

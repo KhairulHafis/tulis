@@ -45,16 +45,24 @@ export type DocSelectionConfig = Pick<
 const REPLACEMENT_CHARACTER = String.fromCodePoint(0xfffd);
 
 /** Orders paths by their UTF-8 bytes, as git does (UTF-16 order differs for characters above U+FFFF). */
-function comparePaths(a: string, b: string): number {
+export function comparePaths(a: string, b: string): number {
   return Buffer.compare(Buffer.from(a), Buffer.from(b));
 }
 
-/** Pure: picks the docs out of a tree listing. Throws GlobError for an unsupported pattern. */
-export function selectDocs(
-  listing: TreeListing,
+/** Sorts by comparePaths order, encoding each path once instead of on every comparison. Returns a new array. */
+export function sortByPath<T extends { readonly path: string }>(
+  items: readonly T[],
+): T[] {
+  return items
+    .map((item) => ({ item, key: Buffer.from(item.path) }))
+    .sort((a, b) => Buffer.compare(a.key, b.key))
+    .map((entry) => entry.item);
+}
+
+/** Compiles the globs once. Returns the syntax a path is a doc in, or undefined when it is not a doc. Does not look at U+FFFD. Throws GlobError for an unsupported pattern. */
+export function createDocSelector(
   config: DocSelectionConfig,
-): DocListing {
-  // Compile every pattern once for the whole listing.
+): (path: string) => MarkdownSyntax | undefined {
   const includes: CompiledGlob[] = config.include.map((glob) =>
     compileGlob(glob),
   );
@@ -64,7 +72,7 @@ export function selectDocs(
   }).map((glob) => compileGlob(glob));
 
   /** Syntax first: only doc paths reach the globs. */
-  function docSyntax(path: string): MarkdownSyntax | undefined {
+  return (path) => {
     const syntax = syntaxForPath(path);
     if (syntax === undefined) {
       return undefined;
@@ -76,7 +84,15 @@ export function selectDocs(
       return undefined;
     }
     return syntax;
-  }
+  };
+}
+
+/** Pure: picks the docs out of a tree listing. Throws GlobError for an unsupported pattern. */
+export function selectDocs(
+  listing: TreeListing,
+  config: DocSelectionConfig,
+): DocListing {
+  const docSyntax = createDocSelector(config);
 
   const docs: DocFile[] = [];
   const warnings: DocListingWarning[] = [];
@@ -100,8 +116,7 @@ export function selectDocs(
       });
     }
   }
-  warnings.sort((a, b) => comparePaths(a.path, b.path));
-  return { docs, warnings };
+  return { docs, warnings: sortByPath(warnings) };
 }
 
 /** listTree at `commit`, then selectDocs. Rejects as listTree does. */

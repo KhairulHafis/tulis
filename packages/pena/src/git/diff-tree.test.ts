@@ -26,7 +26,11 @@ function rec(
 
 describe("parseDiffTree", () => {
   it("parses empty output", () => {
-    expect(parseDiffTree("")).toEqual({ changes: [], skipped: [] });
+    expect(parseDiffTree("")).toEqual({
+      changes: [],
+      skipped: [],
+      paths: [],
+    });
   });
 
   it("parses added, modified and deleted files, including SHA-256", () => {
@@ -48,6 +52,7 @@ describe("parseDiffTree", () => {
         },
       ],
       skipped: [],
+      paths: ["a.md", "d/b.md", "c.md", "e.md"],
     });
   });
 
@@ -78,6 +83,7 @@ describe("parseDiffTree", () => {
         { path: "a", reason: "symlink" },
         { path: "c", reason: "submodule" },
       ],
+      paths: ["a", "b", "c", "d"],
     });
   });
 
@@ -97,6 +103,7 @@ describe("parseDiffTree", () => {
         { path: "x", reason: "submodule" },
         { path: "m", reason: "symlink" },
       ],
+      paths: ["l", "s", "x", "gone-link", "gone-sub", "m"],
     });
   });
 
@@ -109,10 +116,38 @@ describe("parseDiffTree", () => {
       changes: [],
       skipped: [
         { path: "a/../b", reason: "unsafe-path" },
-        { path: ".git/config", reason: "unsafe-path" },
         { path: "../l", reason: "unsafe-path" },
       ],
+      paths: ["a/../b", ".git/config", "../l"],
     });
+  });
+
+  it("does not report a deleted unsafe path, but still names it", () => {
+    const out =
+      rec("100644", "000000", ID1, ZERO, "D", ".git/config") +
+      rec("120000", "000000", ID1, ZERO, "D", "../gone-link") +
+      rec("100644", "100755", ID1, ID2, "M", "a/../mode");
+    const diff = parseDiffTree(out);
+    expect(diff.skipped).toEqual([
+      { path: "a/../mode", reason: "unsafe-path" },
+    ]);
+    expect(diff.paths).toEqual([".git/config", "../gone-link", "a/../mode"]);
+  });
+
+  it("lists every record's path in order, files and others alike", () => {
+    const out =
+      rec("000000", "100644", ZERO, ID1, "A", "b.md") +
+      rec("000000", "120000", ZERO, ID1, "A", "link") +
+      rec("160000", "000000", ID1, ZERO, "D", "sub") +
+      rec("000000", "100644", ZERO, ID1, "A", "../x") +
+      rec("100644", "000000", ID1, ZERO, "D", "z.md");
+    expect(parseDiffTree(out).paths).toEqual([
+      "b.md",
+      "link",
+      "sub",
+      "../x",
+      "z.md",
+    ]);
   });
 
   it("throws the exact message on malformed output", () => {
@@ -242,7 +277,7 @@ describe("diffTrees with a real repo", () => {
       const repo = track(await createTestRepo());
       const c1 = await repo.commit({ message: "one", files: { "a.md": "a" } });
       const diff = await diffTrees(createGitRunner(git, repo.dir), c1, c1);
-      expect(diff).toEqual({ changes: [], skipped: [] });
+      expect(diff).toEqual({ changes: [], skipped: [], paths: [] });
     },
     T,
   );
@@ -294,6 +329,7 @@ describe("diffTrees with a real repo", () => {
         { path: "a.md", reason: "symlink" },
         { path: "vendor/sub", reason: "submodule" },
       ]);
+      expect(forward.paths).toEqual(["a.md", "vendor/sub"]);
 
       const back = await diffTrees(runner, c2, c1);
       expect(back.changes).toEqual([
@@ -304,6 +340,8 @@ describe("diffTrees with a real repo", () => {
         },
       ]);
       expect(back.skipped).toEqual([]);
+      // The removed submodule is named too, so an old warning for it can go.
+      expect(back.paths).toEqual(["a.md", "vendor/sub"]);
     },
     T,
   );

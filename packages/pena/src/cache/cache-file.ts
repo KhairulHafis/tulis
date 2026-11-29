@@ -19,6 +19,29 @@ export type CacheRead<T> =
   | { readonly kind: "bad"; readonly reason: string }
   | { readonly kind: "found"; readonly value: T };
 
+/** JSON.stringify gives undefined for a function, but its type says string. */
+function stringify(data: unknown): string | undefined {
+  return JSON.stringify(data);
+}
+
+/**
+ * JSON text of data for a cache file. JSON.stringify gives undefined for a
+ * function (its type says string) and throws for a loop; both are
+ * CacheError("unreadable").
+ */
+export function toJsonText(data: unknown): string {
+  let json: string | undefined;
+  try {
+    json = stringify(data);
+  } catch (error) {
+    throw new CacheError("unreadable", { cause: error });
+  }
+  if (json === undefined) {
+    throw new CacheError("unreadable");
+  }
+  return json;
+}
+
 /**
  * Reads and parses one JSON file below the cache. A link on the way throws
  * CacheError("not-a-real-folder"). Damage of any other kind is "bad".

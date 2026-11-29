@@ -433,7 +433,9 @@ export type {
   IndexWarning,
   IndexStats,
   IndexProgress,
+  IndexFreshness,
 } from "./indexer/build-index.js";
+export type { PruneResult } from "./cache/prune.js";
 export type {
   IndexCounts,
   ScopeCounts,
