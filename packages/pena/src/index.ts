@@ -399,3 +399,28 @@ export {
   createShapeHeadingSkipExtractor,
   createShapeSectionsExtractor,
 } from "./doc-shape/shape-extractors.js";
+export { CacheError } from "./cache/cache-error.js";
+export type { CacheProblem } from "./cache/cache-error.js";
+export { findCacheLocation } from "./cache/cache-location.js";
+export type { CacheLocation } from "./cache/cache-location.js";
+export {
+  CACHE_FORMAT_VERSION,
+  ANALYSIS_VERSION,
+  createCacheKey,
+} from "./cache/cache-key.js";
+export type { CacheKey } from "./cache/cache-key.js";
+export { openCache } from "./cache/open-cache.js";
+export type { OpenCache } from "./cache/open-cache.js";
+export type { CacheRead } from "./cache/cache-file.js";
+export {
+  writeBlobEntry,
+  readBlobEntry,
+  MAX_ENTRY_BYTES,
+} from "./cache/blob-entries.js";
+export {
+  writeManifest,
+  readManifest,
+  MAX_MANIFEST_FILES,
+  MAX_MANIFEST_BYTES,
+} from "./cache/manifests.js";
+export type { Manifest } from "./cache/manifests.js";

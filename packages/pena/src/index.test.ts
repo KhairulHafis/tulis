@@ -151,6 +151,34 @@ describe("pena", () => {
     expect(pena.UI_LABEL_VERBS.has("select")).toBe(true);
   });
 
+  it("exports the cache functions and keeps the path helpers internal", () => {
+    const exported: Record<string, unknown> = { ...pena };
+    for (const name of [
+      "findCacheLocation",
+      "createCacheKey",
+      "openCache",
+      "writeBlobEntry",
+      "readBlobEntry",
+      "writeManifest",
+      "readManifest",
+    ]) {
+      expect(typeof exported[name], name).toBe("function");
+    }
+    for (const name of [
+      "CacheError",
+      "CACHE_FORMAT_VERSION",
+      "ANALYSIS_VERSION",
+      "MAX_ENTRY_BYTES",
+      "MAX_MANIFEST_FILES",
+      "MAX_MANIFEST_BYTES",
+    ]) {
+      expect(name in exported, name).toBe(true);
+    }
+    for (const name of ["planWrite", "removeFolderTree", "resolveForRead"]) {
+      expect(name in exported, name).toBe(false);
+    }
+  });
+
   it("keeps the tree helpers internal", () => {
     const exported: Record<string, unknown> = { ...pena };
     for (const name of ["walkTree", "isIgnored", "nodeRange", "RangeIndex"]) {
