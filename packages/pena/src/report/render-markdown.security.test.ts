@@ -1,0 +1,268 @@
+import remarkGfm from "remark-gfm";
+import remarkParse from "remark-parse";
+import { unified } from "unified";
+import { visit } from "unist-util-visit";
+import { describe, expect, it } from "vitest";
+import { renderReportMarkdown } from "./render-markdown.js";
+import type {
+  HouseStyleReport,
+  ReportDimension,
+  ReportValue,
+} from "./report-model.js";
+
+const ELLIPSIS = String.fromCodePoint(0x2026);
+const FFFD = String.fromCodePoint(0xfffd);
+
+const HOSTILE: readonly string[] = [
+  "[x](javascript:alert(1))",
+  "![i](http://e.x/a.png)",
+  "<script>alert(1)</script>",
+  "<!-- x",
+  "<http://e.x>",
+  "www.e.x",
+  "https://e.x",
+  "HTTP://E.X/a",
+  "WWW.e.x/path?q=1",
+  "see (www.e.x).",
+  "mailto:a@b.c",
+  "xmpp:a@b.c/r",
+  "(a@b.c).",
+  "a@b.c.",
+  "<a@b.c>",
+  "x-https://e.x",
+  "1. x",
+  "1) x",
+  "- x",
+  "+ x",
+  "= x",
+  "snake_case*word*x_y",
+  "__a__ **b** ~~c~~",
+  "a | b",
+  "`",
+  "*b*",
+  "&lt;",
+  "\\",
+  "x\n# H",
+  "__proto__",
+  "a".repeat(10_000),
+  `a${String.fromCodePoint(0x202e)}b${String.fromCodePoint(0x200f)}c${String.fromCodePoint(0xfeff)}d`,
+  `a${String.fromCodePoint(0x1f600)}${"b".repeat(250)}`,
+];
+
+/** What a reader should see of a hostile string after the documented changes. */
+function expectedVisible(text: string): string {
+  const bidi = new Set([0x200e, 0x200f, 0xfeff]);
+  let out = "";
+  let count = 0;
+  for (const char of text) {
+    if (count === 200) return out + ELLIPSIS;
+    count += 1;
+    const code = char.codePointAt(0) ?? 0;
+    if (code === 0x0a || code === 0x0d) out += " ";
+    else if (
+      bidi.has(code) ||
+      (code >= 0x202a && code <= 0x202e) ||
+      (code >= 0x2066 && code <= 0x2069)
+    )
+      out += FFFD;
+    else out += char;
+  }
+  return out;
+}
+
+function encodedPath(path: string): string {
+  return path
+    .split("/")
+    .map((segment) =>
+      encodeURIComponent(segment).replace(
+        /[()'*!~]/g,
+        (c) => "%" + c.charCodeAt(0).toString(16).toUpperCase(),
+      ),
+    )
+    .join("/");
+}
+
+function value(name: string, file: string): ReportValue {
+  return {
+    value: name,
+    observations: 3,
+    docs: 2,
+    share: 0.6,
+    evidence: [{ file, line: 4 }],
+  };
+}
+
+function dimension(
+  name: string,
+  winner: string,
+  file: string,
+): ReportDimension {
+  return {
+    dimension: name,
+    status: "convention",
+    winner,
+    totalObservations: 5,
+    values: [value(winner, file), value(`${winner}2`, file)],
+    otherValues: 0,
+    otherObservations: 0,
+  };
+}
+
+function hostileReport(h: string): HouseStyleReport {
+  const file = `docs/${h}/a b.md`;
+  const noClear: ReportDimension = {
+    ...dimension("term.sample", h, file),
+    status: "no-clear-convention",
+    winner: undefined,
+  };
+  return {
+    prod: { branch: h, ref: `refs/remotes/${h}`, commit: "<b>`|x[y](z)" },
+    settings: {
+      threshold: 0.8,
+      minDocs: 5,
+      docTypeMinDocs: 5,
+      frontmatterKey: h,
+    },
+    totals: {
+      listedDocs: 9,
+      analysedDocs: 9,
+      skipped: 0,
+      nonEnglish: 0,
+      tooLarge: 0,
+      missing: 0,
+      untypedDocs: 0,
+    },
+    tooFewDocs: undefined,
+    conventionCount: 4,
+    evidenceUnavailableDocs: 0,
+    repo: {
+      docs: 9,
+      dimensions: [
+        dimension(h, "plain", file),
+        dimension("heading.case.h1", h, file),
+        dimension("code.lang-name.shell", h, file),
+        noClear,
+      ],
+      commonSections: [{ name: h, docs: 4, share: 0.4 }],
+    },
+    docTypes: [
+      {
+        type: h,
+        docs: 9,
+        assignedBy: {
+          frontmatter: 2,
+          folder: 1,
+          rules: [{ rule: 1, include: [h, "docs/**"], docs: 3 }],
+        },
+        ownCounts: true,
+        differences: [dimension("heading.case.h2plus", h, file)],
+        commonSections: [{ name: h, docs: 3, share: 0.3 }],
+      },
+    ],
+  };
+}
+
+function parse(markdown: string): ReturnType<typeof tree> {
+  return tree(markdown);
+}
+
+function tree(markdown: string) {
+  return unified().use(remarkParse).use(remarkGfm).parse(markdown);
+}
+
+describe.each(HOSTILE.map((h) => [h.slice(0, 30), h] as const))(
+  "hostile text %j",
+  (_label, h) => {
+    const markdown = renderReportMarkdown(hostileReport(h));
+    const root = parse(markdown);
+
+    it("has no html or image nodes", () => {
+      const bad: string[] = [];
+      visit(root, (node) => {
+        if (
+          node.type === "html" ||
+          node.type === "image" ||
+          node.type === "imageReference" ||
+          node.type === "linkReference" ||
+          node.type === "definition"
+        )
+          bad.push(node.type);
+      });
+      expect(bad).toEqual([]);
+    });
+
+    it("only has evidence links to the encoded path", () => {
+      const expected = `${encodedPath(`docs/${h}/a b.md`)}#L4`;
+      const urls: string[] = [];
+      visit(root, (node) => {
+        if (node.type === "link") urls.push(node.url);
+      });
+      expect(urls.length).toBeGreaterThan(0);
+      for (const url of urls) expect(url).toBe(expected);
+    });
+
+    it("keeps every table row as wide as its header", () => {
+      let tables = 0;
+      visit(root, (node) => {
+        if (node.type !== "table") return;
+        tables += 1;
+        const width = node.children[0]?.children.length ?? 0;
+        expect(width).toBeGreaterThan(0);
+        for (const row of node.children) {
+          expect(row.children).toHaveLength(width);
+        }
+      });
+      expect(tables).toBeGreaterThan(3);
+    });
+
+    it("keeps the visible text", () => {
+      let text = "";
+      visit(root, (node) => {
+        if (node.type === "text" || node.type === "inlineCode") {
+          text += node.value.replaceAll(String.fromCodePoint(0x200b), "");
+        }
+      });
+      const visible = expectedVisible(h);
+      expect(text).toContain(visible);
+      // Section names start with an upper-cased first letter.
+      expect(text).toContain(Array.from(visible).slice(1).join(""));
+      expect(text).toContain(expectedVisible(`docs/${h}/a b.md:4`));
+      // Branch, doc type heading and frontmatter key each show it too.
+      expect(text.split(visible).length).toBeGreaterThan(5);
+    });
+
+    it("has no emphasis, strikethrough or nested lists", () => {
+      const bad: string[] = [];
+      visit(root, (node, _index, parent) => {
+        if (
+          node.type === "emphasis" ||
+          node.type === "strong" ||
+          node.type === "delete"
+        )
+          bad.push(node.type);
+        if (node.type === "list" && parent?.type === "listItem")
+          bad.push("nested list");
+      });
+      expect(bad).toEqual([]);
+    });
+
+    it("keeps one heading per section and no extra headings", () => {
+      const headings: string[] = [];
+      visit(root, (node) => {
+        if (node.type === "heading") headings.push(String(node.depth));
+      });
+      expect(headings.filter((d) => d === "1")).toHaveLength(1);
+      expect(headings.filter((d) => d === "3")).toHaveLength(1);
+    });
+  },
+);
+
+describe("prototype names", () => {
+  it("shows __proto__ and constructor as plain text", () => {
+    const report = hostileReport("constructor");
+    expect(renderReportMarkdown(report)).toContain("constructor");
+    expect(renderReportMarkdown(hostileReport("__proto__"))).toContain(
+      "\\_\\_proto\\_\\_",
+    );
+  });
+});

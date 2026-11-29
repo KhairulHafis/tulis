@@ -1,0 +1,348 @@
+import type { TulisConfig } from "../config/config-types.js";
+import type {
+  DocTypeCounts,
+  ScopeCounts,
+  ValueCount,
+} from "../indexer/aggregate.js";
+import type { BuiltIndex } from "../indexer/build-index.js";
+import {
+  MAX_SECTIONS_SHOWN,
+  MAX_VALUES_SHOWN,
+  MIN_SECTION_SHARE,
+  SECTIONS_DIMENSION,
+} from "./report-model.js";
+import type {
+  CollectedEvidence,
+  CommonSection,
+  ConventionStatus,
+  DocTypeRuleAssignment,
+  EvidenceRequest,
+  EvidenceScope,
+  HouseStyleReport,
+  ReportDimension,
+  ReportDocType,
+  ReportScope,
+  ReportValue,
+} from "./report-model.js";
+
+export interface ConventionSettings {
+  readonly threshold: number;
+  readonly minDocs: number;
+}
+
+interface SortedValue {
+  readonly value: string;
+  readonly observations: number;
+  readonly docs: number;
+}
+
+function compareValues(a: SortedValue, b: SortedValue): number {
+  if (a.observations !== b.observations) return b.observations - a.observations;
+  if (a.docs !== b.docs) return b.docs - a.docs;
+  if (a.value < b.value) return -1;
+  return a.value > b.value ? 1 : 0;
+}
+
+function compareText(a: string, b: string): number {
+  if (a < b) return -1;
+  return a > b ? 1 : 0;
+}
+
+/** Decides whether one dimension has a convention, from its value counts. */
+export function decideDimension(
+  dimension: string,
+  values: ReadonlyMap<string, ValueCount>,
+  settings: ConventionSettings,
+): ReportDimension {
+  const sorted: SortedValue[] = [];
+  let totalObservations = 0;
+  let docsSum = 0;
+  for (const [value, count] of values) {
+    sorted.push({ value, observations: count.observations, docs: count.docs });
+    totalObservations += count.observations;
+    docsSum += count.docs;
+  }
+  sorted.sort(compareValues);
+
+  const top = sorted[0];
+  const second = sorted[1];
+  const topShare =
+    top === undefined || totalObservations === 0
+      ? 0
+      : top.observations / totalObservations;
+  const tie =
+    top !== undefined &&
+    second !== undefined &&
+    second.observations === top.observations;
+  const topClear =
+    top !== undefined && !tie && topShare >= settings.threshold - 1e-9;
+
+  let status: ConventionStatus;
+  let winner: string | undefined;
+  if (docsSum < settings.minDocs) {
+    status = "too-few-docs";
+  } else if (top !== undefined && topClear && top.docs >= settings.minDocs) {
+    status = "convention";
+    winner = top.value;
+  } else if (topClear) {
+    status = "too-few-docs";
+  } else {
+    status = "no-clear-convention";
+  }
+
+  const shown: ReportValue[] = sorted
+    .slice(0, MAX_VALUES_SHOWN)
+    .map((entry) => ({
+      value: entry.value,
+      observations: entry.observations,
+      docs: entry.docs,
+      share:
+        totalObservations === 0 ? 0 : entry.observations / totalObservations,
+      evidence: [],
+    }));
+  let otherObservations = 0;
+  for (const entry of sorted.slice(MAX_VALUES_SHOWN)) {
+    otherObservations += entry.observations;
+  }
+
+  return {
+    dimension,
+    status,
+    winner,
+    totalObservations,
+    values: shown,
+    otherValues: Math.max(0, sorted.length - MAX_VALUES_SHOWN),
+    otherObservations,
+  };
+}
+
+function decideScope(
+  counts: ScopeCounts,
+  settings: ConventionSettings,
+): ReportDimension[] {
+  const result: ReportDimension[] = [];
+  for (const [dimension, values] of counts.dimensions) {
+    if (dimension === SECTIONS_DIMENSION) continue;
+    result.push(decideDimension(dimension, values, settings));
+  }
+  return result.sort((a, b) => compareText(a.dimension, b.dimension));
+}
+
+function commonSections(
+  counts: ScopeCounts,
+  settings: ConventionSettings,
+): CommonSection[] {
+  const values = counts.dimensions.get(SECTIONS_DIMENSION);
+  if (values === undefined || counts.docs === 0) return [];
+  const sections: CommonSection[] = [];
+  for (const [name, count] of values) {
+    const share = count.docs / counts.docs;
+    if (count.docs >= settings.minDocs && share >= MIN_SECTION_SHARE) {
+      sections.push({ name, docs: count.docs, share });
+    }
+  }
+  sections.sort((a, b) =>
+    a.docs !== b.docs ? b.docs - a.docs : compareText(a.name, b.name),
+  );
+  return sections.slice(0, MAX_SECTIONS_SHOWN);
+}
+
+function isDifference(
+  typeDimension: ReportDimension,
+  repoDimension: ReportDimension | undefined,
+): boolean {
+  if (typeDimension.status === "too-few-docs") return false;
+  if (repoDimension === undefined) return typeDimension.status === "convention";
+  return (
+    typeDimension.status !== repoDimension.status ||
+    typeDimension.winner !== repoDimension.winner
+  );
+}
+
+function buildDocType(
+  type: string,
+  counts: DocTypeCounts,
+  config: TulisConfig,
+  settings: ConventionSettings,
+  repoDimensions: ReadonlyMap<string, ReportDimension>,
+): ReportDocType {
+  const rules: DocTypeRuleAssignment[] = [];
+  for (const [index, docs] of counts.assignedBy.rules) {
+    rules.push({
+      rule: index + 1,
+      include: config.docTypes.rules[index]?.include ?? [],
+      docs,
+    });
+  }
+  rules.sort((a, b) => a.rule - b.rule);
+
+  const ownCounts = counts.docs >= config.tuning.docTypeMinDocs;
+  const differences = ownCounts
+    ? decideScope(counts, settings).filter((dimension) =>
+        isDifference(dimension, repoDimensions.get(dimension.dimension)),
+      )
+    : [];
+
+  return {
+    type,
+    docs: counts.docs,
+    assignedBy: {
+      frontmatter: counts.assignedBy.frontmatter,
+      folder: counts.assignedBy.folder,
+      rules,
+    },
+    ownCounts,
+    differences,
+    commonSections: ownCounts ? commonSections(counts, settings) : [],
+  };
+}
+
+/** Turns the index counts into the house style report, without evidence. */
+export function buildHouseStyleReport(
+  index: BuiltIndex,
+  config: TulisConfig,
+): HouseStyleReport {
+  const settings: ConventionSettings = {
+    threshold: config.threshold,
+    minDocs: config.minDocs,
+  };
+  const { counts, stats } = index;
+
+  const repoDimensions = decideScope(counts.repo, settings);
+  const repo: ReportScope = {
+    docs: counts.repo.docs,
+    dimensions: repoDimensions,
+    commonSections: commonSections(counts.repo, settings),
+  };
+  const repoByName = new Map<string, ReportDimension>();
+  for (const dimension of repoDimensions) {
+    repoByName.set(dimension.dimension, dimension);
+  }
+
+  const typeEntries = [...counts.docTypes].sort(([nameA, a], [nameB, b]) =>
+    a.docs !== b.docs ? b.docs - a.docs : compareText(nameA, nameB),
+  );
+  const docTypes = typeEntries.map(([type, typeCounts]) =>
+    buildDocType(type, typeCounts, config, settings, repoByName),
+  );
+
+  const analysedDocs = counts.repo.docs;
+  return {
+    prod: {
+      branch: index.prod.branch,
+      ref: index.prod.ref,
+      commit: index.prod.commit,
+    },
+    settings: {
+      threshold: config.threshold,
+      minDocs: config.minDocs,
+      docTypeMinDocs: config.tuning.docTypeMinDocs,
+      frontmatterKey: config.docTypes.frontmatterKey,
+    },
+    totals: {
+      listedDocs: stats.docs,
+      analysedDocs,
+      skipped: stats.skipped,
+      nonEnglish: stats.nonEnglish,
+      tooLarge: stats.tooLarge,
+      missing: stats.missing,
+      untypedDocs: counts.untypedDocs,
+    },
+    tooFewDocs:
+      analysedDocs < config.minDocs
+        ? { found: analysedDocs, needed: config.minDocs }
+        : undefined,
+    conventionCount: repoDimensions.filter(
+      (dimension) => dimension.status === "convention",
+    ).length,
+    repo,
+    docTypes,
+    evidenceUnavailableDocs: 0,
+  };
+}
+
+/** The values of a dimension that get evidence. */
+function requestedValues(dimension: ReportDimension): string[] {
+  if (dimension.status === "convention") {
+    return dimension.winner === undefined ? [] : [dimension.winner];
+  }
+  if (dimension.status === "no-clear-convention") {
+    return dimension.values.slice(0, 2).map((entry) => entry.value);
+  }
+  return [];
+}
+
+function scopedDimensions(
+  report: HouseStyleReport,
+): { scope: EvidenceScope; dimensions: readonly ReportDimension[] }[] {
+  return [
+    { scope: { kind: "repo" }, dimensions: report.repo.dimensions },
+    ...report.docTypes.map((docType) => ({
+      scope: { kind: "doc-type", type: docType.type } as const,
+      dimensions: docType.differences,
+    })),
+  ];
+}
+
+/** Lists the values that need evidence: repo first, then each doc type. */
+export function listEvidenceRequests(
+  report: HouseStyleReport,
+): EvidenceRequest[] {
+  const requests: EvidenceRequest[] = [];
+  for (const { scope, dimensions } of scopedDimensions(report)) {
+    for (const dimension of dimensions) {
+      for (const value of requestedValues(dimension)) {
+        requests.push({ scope, dimension: dimension.dimension, value });
+      }
+    }
+  }
+  return requests;
+}
+
+function withEvidence(
+  dimension: ReportDimension,
+  scope: EvidenceScope,
+  collected: CollectedEvidence,
+): ReportDimension {
+  const requested = new Set(requestedValues(dimension));
+  return {
+    ...dimension,
+    values: dimension.values.map((entry) => ({
+      ...entry,
+      evidence: requested.has(entry.value)
+        ? collected.get({
+            scope,
+            dimension: dimension.dimension,
+            value: entry.value,
+          })
+        : [],
+    })),
+  };
+}
+
+/** Returns a copy of the report with evidence on the requested values. */
+export function attachEvidence(
+  report: HouseStyleReport,
+  collected: CollectedEvidence,
+): HouseStyleReport {
+  const repoScope: EvidenceScope = { kind: "repo" };
+  return {
+    ...report,
+    repo: {
+      ...report.repo,
+      dimensions: report.repo.dimensions.map((dimension) =>
+        withEvidence(dimension, repoScope, collected),
+      ),
+    },
+    docTypes: report.docTypes.map((docType) => {
+      const scope: EvidenceScope = { kind: "doc-type", type: docType.type };
+      return {
+        ...docType,
+        differences: docType.differences.map((dimension) =>
+          withEvidence(dimension, scope, collected),
+        ),
+      };
+    }),
+    evidenceUnavailableDocs: collected.unavailableDocs,
+  };
+}

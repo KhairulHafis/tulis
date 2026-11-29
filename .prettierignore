@@ -5,3 +5,4 @@ coverage/
 *.tsbuildinfo
 packages/pena/src/markdown/fixtures/
 packages/pena/src/prepare/fixtures/
+packages/pena/src/report/__snapshots__/
