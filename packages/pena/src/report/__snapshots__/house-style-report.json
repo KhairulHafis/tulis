@@ -1,0 +1,945 @@
+{
+  "schemaVersion": 1,
+  "tulisVersion": "0.0.0-test",
+  "kind": "house-style-report",
+  "prodBranch": "main",
+  "prodRef": "refs/heads/main",
+  "prodCommit": "d339cacbe0fef1d072af570530e6a97a640de1da",
+  "settings": {
+    "threshold": 0.8,
+    "minDocs": 5,
+    "docTypeMinDocs": 5,
+    "frontmatterKey": null
+  },
+  "totals": {
+    "listedDocs": 12,
+    "analysedDocs": 12,
+    "skipped": 0,
+    "nonEnglish": 0,
+    "tooLarge": 0,
+    "missing": 0,
+    "untypedDocs": 0
+  },
+  "tooFewDocs": null,
+  "conventionCount": 15,
+  "evidenceUnavailableDocs": 0,
+  "repo": {
+    "docs": 12,
+    "dimensions": [
+      {
+        "dimension": "admonition.label-format",
+        "status": "convention",
+        "winner": "title-case-colon",
+        "totalObservations": 7,
+        "values": [
+          {
+            "value": "title-case-colon",
+            "observations": 7,
+            "docs": 7,
+            "share": 1,
+            "evidence": [
+              {
+                "file": "guides/backup.md",
+                "line": 5
+              },
+              {
+                "file": "guides/configure.md",
+                "line": 5
+              },
+              {
+                "file": "guides/install.md",
+                "line": 5
+              },
+              {
+                "file": "guides/monitor.md",
+                "line": 5
+              },
+              {
+                "file": "guides/remove.md",
+                "line": 5
+              }
+            ]
+          }
+        ],
+        "otherValues": 0,
+        "otherObservations": 0
+      },
+      {
+        "dimension": "admonition.syntax",
+        "status": "convention",
+        "winner": "blockquote-label",
+        "totalObservations": 7,
+        "values": [
+          {
+            "value": "blockquote-label",
+            "observations": 7,
+            "docs": 7,
+            "share": 1,
+            "evidence": [
+              {
+                "file": "guides/backup.md",
+                "line": 5
+              },
+              {
+                "file": "guides/configure.md",
+                "line": 5
+              },
+              {
+                "file": "guides/install.md",
+                "line": 5
+              },
+              {
+                "file": "guides/monitor.md",
+                "line": 5
+              },
+              {
+                "file": "guides/remove.md",
+                "line": 5
+              }
+            ]
+          }
+        ],
+        "otherValues": 0,
+        "otherObservations": 0
+      },
+      {
+        "dimension": "code.fence",
+        "status": "convention",
+        "winner": "backticks",
+        "totalObservations": 12,
+        "values": [
+          {
+            "value": "backticks",
+            "observations": 12,
+            "docs": 12,
+            "share": 1,
+            "evidence": [
+              {
+                "file": "guides/backup.md",
+                "line": 12
+              },
+              {
+                "file": "guides/configure.md",
+                "line": 12
+              },
+              {
+                "file": "guides/install.md",
+                "line": 12
+              },
+              {
+                "file": "guides/monitor.md",
+                "line": 12
+              },
+              {
+                "file": "guides/remove.md",
+                "line": 12
+              }
+            ]
+          }
+        ],
+        "otherValues": 0,
+        "otherObservations": 0
+      },
+      {
+        "dimension": "code.lang-name.shell",
+        "status": "convention",
+        "winner": "bash",
+        "totalObservations": 7,
+        "values": [
+          {
+            "value": "bash",
+            "observations": 7,
+            "docs": 7,
+            "share": 1,
+            "evidence": [
+              {
+                "file": "guides/backup.md",
+                "line": 12
+              },
+              {
+                "file": "guides/configure.md",
+                "line": 12
+              },
+              {
+                "file": "guides/install.md",
+                "line": 12
+              },
+              {
+                "file": "guides/monitor.md",
+                "line": 12
+              },
+              {
+                "file": "guides/remove.md",
+                "line": 12
+              }
+            ]
+          }
+        ],
+        "otherValues": 0,
+        "otherObservations": 0
+      },
+      {
+        "dimension": "code.lang-tag",
+        "status": "convention",
+        "winner": "present",
+        "totalObservations": 12,
+        "values": [
+          {
+            "value": "present",
+            "observations": 12,
+            "docs": 12,
+            "share": 1,
+            "evidence": [
+              {
+                "file": "guides/backup.md",
+                "line": 12
+              },
+              {
+                "file": "guides/configure.md",
+                "line": 12
+              },
+              {
+                "file": "guides/install.md",
+                "line": 12
+              },
+              {
+                "file": "guides/monitor.md",
+                "line": 12
+              },
+              {
+                "file": "guides/remove.md",
+                "line": 12
+              }
+            ]
+          }
+        ],
+        "otherValues": 0,
+        "otherObservations": 0
+      },
+      {
+        "dimension": "code.shell-prompt",
+        "status": "convention",
+        "winner": "none",
+        "totalObservations": 7,
+        "values": [
+          {
+            "value": "none",
+            "observations": 7,
+            "docs": 7,
+            "share": 1,
+            "evidence": [
+              {
+                "file": "guides/backup.md",
+                "line": 12
+              },
+              {
+                "file": "guides/configure.md",
+                "line": 12
+              },
+              {
+                "file": "guides/install.md",
+                "line": 12
+              },
+              {
+                "file": "guides/monitor.md",
+                "line": 12
+              },
+              {
+                "file": "guides/remove.md",
+                "line": 12
+              }
+            ]
+          }
+        ],
+        "otherValues": 0,
+        "otherObservations": 0
+      },
+      {
+        "dimension": "heading.case.h1",
+        "status": "no-clear-convention",
+        "winner": null,
+        "totalObservations": 12,
+        "values": [
+          {
+            "value": "sentence",
+            "observations": 7,
+            "docs": 7,
+            "share": 0.5833,
+            "evidence": [
+              {
+                "file": "guides/backup.md",
+                "line": 1
+              },
+              {
+                "file": "guides/configure.md",
+                "line": 1
+              },
+              {
+                "file": "guides/install.md",
+                "line": 1
+              },
+              {
+                "file": "guides/monitor.md",
+                "line": 1
+              },
+              {
+                "file": "guides/remove.md",
+                "line": 1
+              }
+            ]
+          },
+          {
+            "value": "title",
+            "observations": 5,
+            "docs": 5,
+            "share": 0.4167,
+            "evidence": [
+              {
+                "file": "reference/api.md",
+                "line": 1
+              },
+              {
+                "file": "reference/cli.md",
+                "line": 1
+              },
+              {
+                "file": "reference/config.md",
+                "line": 1
+              },
+              {
+                "file": "reference/errors.md",
+                "line": 1
+              },
+              {
+                "file": "reference/limits.md",
+                "line": 1
+              }
+            ]
+          }
+        ],
+        "otherValues": 0,
+        "otherObservations": 0
+      },
+      {
+        "dimension": "heading.case.h2plus",
+        "status": "convention",
+        "winner": "sentence",
+        "totalObservations": 7,
+        "values": [
+          {
+            "value": "sentence",
+            "observations": 7,
+            "docs": 7,
+            "share": 1,
+            "evidence": [
+              {
+                "file": "guides/backup.md",
+                "line": 3
+              },
+              {
+                "file": "guides/configure.md",
+                "line": 3
+              },
+              {
+                "file": "guides/install.md",
+                "line": 3
+              },
+              {
+                "file": "guides/monitor.md",
+                "line": 3
+              },
+              {
+                "file": "guides/remove.md",
+                "line": 3
+              }
+            ]
+          }
+        ],
+        "otherValues": 0,
+        "otherObservations": 0
+      },
+      {
+        "dimension": "heading.end-punct",
+        "status": "convention",
+        "winner": "none",
+        "totalObservations": 31,
+        "values": [
+          {
+            "value": "none",
+            "observations": 31,
+            "docs": 12,
+            "share": 1,
+            "evidence": [
+              {
+                "file": "guides/backup.md",
+                "line": 1
+              },
+              {
+                "file": "guides/configure.md",
+                "line": 1
+              },
+              {
+                "file": "guides/install.md",
+                "line": 1
+              },
+              {
+                "file": "guides/monitor.md",
+                "line": 1
+              },
+              {
+                "file": "guides/remove.md",
+                "line": 1
+              }
+            ]
+          }
+        ],
+        "otherValues": 0,
+        "otherObservations": 0
+      },
+      {
+        "dimension": "phrasing.purpose-clause",
+        "status": "too-few-docs",
+        "winner": null,
+        "totalObservations": 3,
+        "values": [
+          {
+            "value": "end",
+            "observations": 3,
+            "docs": 3,
+            "share": 1,
+            "evidence": []
+          }
+        ],
+        "otherValues": 0,
+        "otherObservations": 0
+      },
+      {
+        "dimension": "procedure.intro",
+        "status": "convention",
+        "winner": "heading",
+        "totalObservations": 7,
+        "values": [
+          {
+            "value": "heading",
+            "observations": 7,
+            "docs": 7,
+            "share": 1,
+            "evidence": [
+              {
+                "file": "guides/backup.md",
+                "line": 7
+              },
+              {
+                "file": "guides/configure.md",
+                "line": 7
+              },
+              {
+                "file": "guides/install.md",
+                "line": 7
+              },
+              {
+                "file": "guides/monitor.md",
+                "line": 7
+              },
+              {
+                "file": "guides/remove.md",
+                "line": 7
+              }
+            ]
+          }
+        ],
+        "otherValues": 0,
+        "otherObservations": 0
+      },
+      {
+        "dimension": "procedure.numbering",
+        "status": "convention",
+        "winner": "sequential",
+        "totalObservations": 7,
+        "values": [
+          {
+            "value": "sequential",
+            "observations": 7,
+            "docs": 7,
+            "share": 1,
+            "evidence": [
+              {
+                "file": "guides/backup.md",
+                "line": 9
+              },
+              {
+                "file": "guides/configure.md",
+                "line": 9
+              },
+              {
+                "file": "guides/install.md",
+                "line": 9
+              },
+              {
+                "file": "guides/monitor.md",
+                "line": 9
+              },
+              {
+                "file": "guides/remove.md",
+                "line": 9
+              }
+            ]
+          }
+        ],
+        "otherValues": 0,
+        "otherObservations": 0
+      },
+      {
+        "dimension": "procedure.step-end-punct",
+        "status": "convention",
+        "winner": "period",
+        "totalObservations": 14,
+        "values": [
+          {
+            "value": "period",
+            "observations": 14,
+            "docs": 7,
+            "share": 1,
+            "evidence": [
+              {
+                "file": "guides/backup.md",
+                "line": 9
+              },
+              {
+                "file": "guides/configure.md",
+                "line": 9
+              },
+              {
+                "file": "guides/install.md",
+                "line": 9
+              },
+              {
+                "file": "guides/monitor.md",
+                "line": 9
+              },
+              {
+                "file": "guides/remove.md",
+                "line": 9
+              }
+            ]
+          }
+        ],
+        "otherValues": 0,
+        "otherObservations": 0
+      },
+      {
+        "dimension": "procedure.step-start",
+        "status": "convention",
+        "winner": "imperative",
+        "totalObservations": 14,
+        "values": [
+          {
+            "value": "imperative",
+            "observations": 14,
+            "docs": 7,
+            "share": 1,
+            "evidence": [
+              {
+                "file": "guides/backup.md",
+                "line": 9
+              },
+              {
+                "file": "guides/configure.md",
+                "line": 9
+              },
+              {
+                "file": "guides/install.md",
+                "line": 9
+              },
+              {
+                "file": "guides/monitor.md",
+                "line": 9
+              },
+              {
+                "file": "guides/remove.md",
+                "line": 9
+              }
+            ]
+          }
+        ],
+        "otherValues": 0,
+        "otherObservations": 0
+      },
+      {
+        "dimension": "shape.heading-skip",
+        "status": "convention",
+        "winner": "none",
+        "totalObservations": 12,
+        "values": [
+          {
+            "value": "none",
+            "observations": 12,
+            "docs": 12,
+            "share": 1,
+            "evidence": [
+              {
+                "file": "guides/backup.md",
+                "line": 3
+              },
+              {
+                "file": "guides/configure.md",
+                "line": 3
+              },
+              {
+                "file": "guides/install.md",
+                "line": 3
+              },
+              {
+                "file": "guides/monitor.md",
+                "line": 3
+              },
+              {
+                "file": "guides/remove.md",
+                "line": 3
+              }
+            ]
+          }
+        ],
+        "otherValues": 0,
+        "otherObservations": 0
+      },
+      {
+        "dimension": "shape.intro",
+        "status": "convention",
+        "winner": "no",
+        "totalObservations": 12,
+        "values": [
+          {
+            "value": "no",
+            "observations": 12,
+            "docs": 12,
+            "share": 1,
+            "evidence": [
+              {
+                "file": "guides/backup.md",
+                "line": 3
+              },
+              {
+                "file": "guides/configure.md",
+                "line": 3
+              },
+              {
+                "file": "guides/install.md",
+                "line": 3
+              },
+              {
+                "file": "guides/monitor.md",
+                "line": 3
+              },
+              {
+                "file": "guides/remove.md",
+                "line": 3
+              }
+            ]
+          }
+        ],
+        "otherValues": 0,
+        "otherObservations": 0
+      },
+      {
+        "dimension": "term.sign-in",
+        "status": "no-clear-convention",
+        "winner": null,
+        "totalObservations": 12,
+        "values": [
+          {
+            "value": "log in",
+            "observations": 7,
+            "docs": 7,
+            "share": 0.5833,
+            "evidence": [
+              {
+                "file": "guides/configure.md",
+                "line": 16
+              },
+              {
+                "file": "guides/install.md",
+                "line": 16
+              },
+              {
+                "file": "guides/monitor.md",
+                "line": 16
+              },
+              {
+                "file": "guides/remove.md",
+                "line": 16
+              },
+              {
+                "file": "guides/upgrade.md",
+                "line": 16
+              }
+            ]
+          },
+          {
+            "value": "login",
+            "observations": 5,
+            "docs": 5,
+            "share": 0.4167,
+            "evidence": [
+              {
+                "file": "guides/backup.md",
+                "line": 16
+              },
+              {
+                "file": "reference/api.md",
+                "line": 12
+              },
+              {
+                "file": "reference/cli.md",
+                "line": 12
+              },
+              {
+                "file": "reference/config.md",
+                "line": 12
+              },
+              {
+                "file": "reference/errors.md",
+                "line": 12
+              }
+            ]
+          }
+        ],
+        "otherValues": 0,
+        "otherObservations": 0
+      },
+      {
+        "dimension": "ui.format",
+        "status": "convention",
+        "winner": "bold",
+        "totalObservations": 7,
+        "values": [
+          {
+            "value": "bold",
+            "observations": 7,
+            "docs": 7,
+            "share": 1,
+            "evidence": [
+              {
+                "file": "guides/backup.md",
+                "line": 10
+              },
+              {
+                "file": "guides/configure.md",
+                "line": 10
+              },
+              {
+                "file": "guides/install.md",
+                "line": 10
+              },
+              {
+                "file": "guides/monitor.md",
+                "line": 10
+              },
+              {
+                "file": "guides/remove.md",
+                "line": 10
+              }
+            ]
+          }
+        ],
+        "otherValues": 0,
+        "otherObservations": 0
+      }
+    ],
+    "commonSections": [
+      {
+        "name": "before you begin",
+        "docs": 7,
+        "share": 0.5833
+      },
+      {
+        "name": "steps",
+        "docs": 7,
+        "share": 0.5833
+      },
+      {
+        "name": "options",
+        "docs": 5,
+        "share": 0.4167
+      }
+    ]
+  },
+  "docTypes": [
+    {
+      "type": "guides",
+      "docs": 6,
+      "assignedBy": {
+        "frontmatter": 0,
+        "folder": 6,
+        "rules": []
+      },
+      "ownCounts": true,
+      "differences": [
+        {
+          "dimension": "heading.case.h1",
+          "status": "convention",
+          "winner": "sentence",
+          "totalObservations": 6,
+          "values": [
+            {
+              "value": "sentence",
+              "observations": 6,
+              "docs": 6,
+              "share": 1,
+              "evidence": [
+                {
+                  "file": "guides/backup.md",
+                  "line": 1
+                },
+                {
+                  "file": "guides/configure.md",
+                  "line": 1
+                },
+                {
+                  "file": "guides/install.md",
+                  "line": 1
+                },
+                {
+                  "file": "guides/monitor.md",
+                  "line": 1
+                },
+                {
+                  "file": "guides/remove.md",
+                  "line": 1
+                }
+              ]
+            }
+          ],
+          "otherValues": 0,
+          "otherObservations": 0
+        },
+        {
+          "dimension": "term.sign-in",
+          "status": "convention",
+          "winner": "log in",
+          "totalObservations": 6,
+          "values": [
+            {
+              "value": "log in",
+              "observations": 5,
+              "docs": 5,
+              "share": 0.8333,
+              "evidence": [
+                {
+                  "file": "guides/configure.md",
+                  "line": 16
+                },
+                {
+                  "file": "guides/install.md",
+                  "line": 16
+                },
+                {
+                  "file": "guides/monitor.md",
+                  "line": 16
+                },
+                {
+                  "file": "guides/remove.md",
+                  "line": 16
+                },
+                {
+                  "file": "guides/upgrade.md",
+                  "line": 16
+                }
+              ]
+            },
+            {
+              "value": "login",
+              "observations": 1,
+              "docs": 1,
+              "share": 0.1667,
+              "evidence": []
+            }
+          ],
+          "otherValues": 0,
+          "otherObservations": 0
+        }
+      ],
+      "commonSections": [
+        {
+          "name": "before you begin",
+          "docs": 6,
+          "share": 1
+        },
+        {
+          "name": "steps",
+          "docs": 6,
+          "share": 1
+        }
+      ]
+    },
+    {
+      "type": "reference",
+      "docs": 5,
+      "assignedBy": {
+        "frontmatter": 0,
+        "folder": 5,
+        "rules": []
+      },
+      "ownCounts": true,
+      "differences": [
+        {
+          "dimension": "heading.case.h1",
+          "status": "convention",
+          "winner": "title",
+          "totalObservations": 5,
+          "values": [
+            {
+              "value": "title",
+              "observations": 5,
+              "docs": 5,
+              "share": 1,
+              "evidence": [
+                {
+                  "file": "reference/api.md",
+                  "line": 1
+                },
+                {
+                  "file": "reference/cli.md",
+                  "line": 1
+                },
+                {
+                  "file": "reference/config.md",
+                  "line": 1
+                },
+                {
+                  "file": "reference/errors.md",
+                  "line": 1
+                },
+                {
+                  "file": "reference/limits.md",
+                  "line": 1
+                }
+              ]
+            }
+          ],
+          "otherValues": 0,
+          "otherObservations": 0
+        }
+      ],
+      "commonSections": [
+        {
+          "name": "options",
+          "docs": 5,
+          "share": 1
+        }
+      ]
+    },
+    {
+      "type": "tutorials",
+      "docs": 1,
+      "assignedBy": {
+        "frontmatter": 0,
+        "folder": 1,
+        "rules": []
+      },
+      "ownCounts": false,
+      "differences": [],
+      "commonSections": []
+    }
+  ]
+}

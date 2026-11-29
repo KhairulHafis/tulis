@@ -1,0 +1,117 @@
+/**
+ * The house style report as JSON for tools. Raw internal names and values,
+ * built field by field so a field added to the model later can't leak in.
+ */
+import {
+  REPORT_SCHEMA_VERSION,
+  type CommonSection,
+  type HouseStyleReport,
+  type ReportDimension,
+  type ReportDocType,
+  type ReportValue,
+} from "./report-model.js";
+
+export interface JsonReportMeta {
+  readonly tulisVersion: string;
+}
+
+function round4(share: number): number {
+  return Math.round(share * 10000) / 10000;
+}
+
+function jsonValue(value: ReportValue): object {
+  return {
+    value: value.value,
+    observations: value.observations,
+    docs: value.docs,
+    share: round4(value.share),
+    evidence: value.evidence.map((pointer) => ({
+      file: pointer.file,
+      line: pointer.line,
+    })),
+  };
+}
+
+function jsonDimension(dimension: ReportDimension): object {
+  return {
+    dimension: dimension.dimension,
+    status: dimension.status,
+    winner: dimension.winner ?? null,
+    totalObservations: dimension.totalObservations,
+    values: dimension.values.map(jsonValue),
+    otherValues: dimension.otherValues,
+    otherObservations: dimension.otherObservations,
+  };
+}
+
+function jsonSection(section: CommonSection): object {
+  return {
+    name: section.name,
+    docs: section.docs,
+    share: round4(section.share),
+  };
+}
+
+function jsonDocType(docType: ReportDocType): object {
+  return {
+    type: docType.type,
+    docs: docType.docs,
+    assignedBy: {
+      frontmatter: docType.assignedBy.frontmatter,
+      folder: docType.assignedBy.folder,
+      rules: docType.assignedBy.rules.map((rule) => ({
+        rule: rule.rule,
+        include: [...rule.include],
+        docs: rule.docs,
+      })),
+    },
+    ownCounts: docType.ownCounts,
+    differences: docType.differences.map(jsonDimension),
+    commonSections: docType.commonSections.map(jsonSection),
+  };
+}
+
+export function renderReportJson(
+  report: HouseStyleReport,
+  meta: JsonReportMeta,
+): string {
+  const value = {
+    schemaVersion: REPORT_SCHEMA_VERSION,
+    tulisVersion: meta.tulisVersion,
+    kind: "house-style-report",
+    prodBranch: report.prod.branch,
+    prodRef: report.prod.ref,
+    prodCommit: report.prod.commit,
+    settings: {
+      threshold: report.settings.threshold,
+      minDocs: report.settings.minDocs,
+      docTypeMinDocs: report.settings.docTypeMinDocs,
+      frontmatterKey: report.settings.frontmatterKey ?? null,
+    },
+    totals: {
+      listedDocs: report.totals.listedDocs,
+      analysedDocs: report.totals.analysedDocs,
+      skipped: report.totals.skipped,
+      nonEnglish: report.totals.nonEnglish,
+      tooLarge: report.totals.tooLarge,
+      missing: report.totals.missing,
+      untypedDocs: report.totals.untypedDocs,
+    },
+    tooFewDocs:
+      report.tooFewDocs === undefined
+        ? null
+        : {
+            found: report.tooFewDocs.found,
+            needed: report.tooFewDocs.needed,
+          },
+    conventionCount: report.conventionCount,
+    evidenceUnavailableDocs: report.evidenceUnavailableDocs,
+    repo: {
+      docs: report.repo.docs,
+      dimensions: report.repo.dimensions.map(jsonDimension),
+      commonSections: report.repo.commonSections.map(jsonSection),
+    },
+    docTypes: report.docTypes.map(jsonDocType),
+  };
+  return JSON.stringify(value, null, 2) + "\n";
+}

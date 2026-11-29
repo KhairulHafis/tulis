@@ -464,3 +464,40 @@ export type {
   DocListingWarning,
   DocSelectionConfig,
 } from "./indexer/list-docs.js";
+export { createHouseStyleReport } from "./report/create-report.js";
+export type { CreateReportOptions } from "./report/create-report.js";
+export {
+  buildHouseStyleReport,
+  decideDimension,
+  listEvidenceRequests,
+  attachEvidence,
+} from "./report/build-report.js";
+export type { ConventionSettings } from "./report/build-report.js";
+export { collectEvidence } from "./report/collect-evidence.js";
+export type { CollectEvidenceOptions } from "./report/collect-evidence.js";
+export { renderReportMarkdown } from "./report/render-markdown.js";
+export { renderReportJson } from "./report/render-json.js";
+export type { JsonReportMeta } from "./report/render-json.js";
+export {
+  REPORT_SCHEMA_VERSION,
+  MAX_EVIDENCE_PER_VALUE,
+  MAX_VALUES_SHOWN,
+  MAX_SECTIONS_SHOWN,
+  MIN_SECTION_SHARE,
+  SECTIONS_DIMENSION,
+} from "./report/report-model.js";
+export type {
+  EvidencePointer,
+  ConventionStatus,
+  ReportValue,
+  ReportDimension,
+  CommonSection,
+  ReportScope,
+  DocTypeRuleAssignment,
+  ReportDocType,
+  ReportTotals,
+  HouseStyleReport,
+  EvidenceScope,
+  EvidenceRequest,
+  CollectedEvidence,
+} from "./report/report-model.js";

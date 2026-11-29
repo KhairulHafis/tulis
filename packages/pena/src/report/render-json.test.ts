@@ -1,0 +1,272 @@
+import { describe, expect, it } from "vitest";
+import { renderReportJson } from "./render-json.js";
+import type { HouseStyleReport } from "./report-model.js";
+
+function report(): HouseStyleReport {
+  return {
+    prod: {
+      branch: "main",
+      ref: "refs/remotes/origin/main",
+      commit: "0123456789abcdef0123456789abcdef01234567",
+    },
+    settings: {
+      threshold: 0.8,
+      minDocs: 5,
+      docTypeMinDocs: 5,
+      frontmatterKey: undefined,
+    },
+    totals: {
+      listedDocs: 1500,
+      analysedDocs: 1200,
+      skipped: 3,
+      nonEnglish: 200,
+      tooLarge: 1,
+      missing: 2,
+      untypedDocs: 40,
+    },
+    tooFewDocs: undefined,
+    conventionCount: 2,
+    evidenceUnavailableDocs: 4,
+    repo: {
+      docs: 948,
+      dimensions: [
+        {
+          dimension: "heading.case.h1",
+          status: "convention",
+          winner: "sentence",
+          totalObservations: 3,
+          values: [
+            {
+              value: "sentence",
+              observations: 2,
+              docs: 2,
+              share: 0.666666666,
+              evidence: [{ file: "docs/a.md", line: 3 }],
+            },
+            {
+              value: "title",
+              observations: 1,
+              docs: 1,
+              share: 0.1,
+              evidence: [],
+            },
+          ],
+          otherValues: 1,
+          otherObservations: 5,
+        },
+        {
+          dimension: "shape.intro",
+          status: "too-few-docs",
+          winner: undefined,
+          totalObservations: 0,
+          values: [],
+          otherValues: 0,
+          otherObservations: 0,
+        },
+      ],
+      commonSections: [{ name: "prerequisites", docs: 61, share: 0.064345 }],
+    },
+    docTypes: [
+      {
+        type: "tutorial",
+        docs: 19,
+        assignedBy: {
+          frontmatter: 12,
+          folder: 3,
+          rules: [{ rule: 1, include: ["docs/api/**"], docs: 4 }],
+        },
+        ownCounts: true,
+        differences: [],
+        commonSections: [{ name: "objectives", docs: 12, share: 0.5 }],
+      },
+    ],
+  };
+}
+
+describe("renderReportJson", () => {
+  it("writes the exact layout", () => {
+    expect(renderReportJson(report(), { tulisVersion: "1.2.3" }))
+      .toMatchInlineSnapshot(`
+      "{
+        "schemaVersion": 1,
+        "tulisVersion": "1.2.3",
+        "kind": "house-style-report",
+        "prodBranch": "main",
+        "prodRef": "refs/remotes/origin/main",
+        "prodCommit": "0123456789abcdef0123456789abcdef01234567",
+        "settings": {
+          "threshold": 0.8,
+          "minDocs": 5,
+          "docTypeMinDocs": 5,
+          "frontmatterKey": null
+        },
+        "totals": {
+          "listedDocs": 1500,
+          "analysedDocs": 1200,
+          "skipped": 3,
+          "nonEnglish": 200,
+          "tooLarge": 1,
+          "missing": 2,
+          "untypedDocs": 40
+        },
+        "tooFewDocs": null,
+        "conventionCount": 2,
+        "evidenceUnavailableDocs": 4,
+        "repo": {
+          "docs": 948,
+          "dimensions": [
+            {
+              "dimension": "heading.case.h1",
+              "status": "convention",
+              "winner": "sentence",
+              "totalObservations": 3,
+              "values": [
+                {
+                  "value": "sentence",
+                  "observations": 2,
+                  "docs": 2,
+                  "share": 0.6667,
+                  "evidence": [
+                    {
+                      "file": "docs/a.md",
+                      "line": 3
+                    }
+                  ]
+                },
+                {
+                  "value": "title",
+                  "observations": 1,
+                  "docs": 1,
+                  "share": 0.1,
+                  "evidence": []
+                }
+              ],
+              "otherValues": 1,
+              "otherObservations": 5
+            },
+            {
+              "dimension": "shape.intro",
+              "status": "too-few-docs",
+              "winner": null,
+              "totalObservations": 0,
+              "values": [],
+              "otherValues": 0,
+              "otherObservations": 0
+            }
+          ],
+          "commonSections": [
+            {
+              "name": "prerequisites",
+              "docs": 61,
+              "share": 0.0643
+            }
+          ]
+        },
+        "docTypes": [
+          {
+            "type": "tutorial",
+            "docs": 19,
+            "assignedBy": {
+              "frontmatter": 12,
+              "folder": 3,
+              "rules": [
+                {
+                  "rule": 1,
+                  "include": [
+                    "docs/api/**"
+                  ],
+                  "docs": 4
+                }
+              ]
+            },
+            "ownCounts": true,
+            "differences": [],
+            "commonSections": [
+              {
+                "name": "objectives",
+                "docs": 12,
+                "share": 0.5
+              }
+            ]
+          }
+        ]
+      }
+      "
+    `);
+  });
+
+  it("parses back to the same numbers", () => {
+    const parsed: unknown = JSON.parse(
+      renderReportJson(report(), { tulisVersion: "1.2.3" }),
+    );
+    expect(parsed).toMatchObject({
+      schemaVersion: 1,
+      totals: { listedDocs: 1500, analysedDocs: 1200, untypedDocs: 40 },
+      conventionCount: 2,
+      repo: { docs: 948 },
+    });
+  });
+
+  it("writes top-level fields in the documented order", () => {
+    const parsed = JSON.parse(
+      renderReportJson(report(), { tulisVersion: "1" }),
+    ) as Record<string, unknown>;
+    expect(Object.keys(parsed)).toEqual([
+      "schemaVersion",
+      "tulisVersion",
+      "kind",
+      "prodBranch",
+      "prodRef",
+      "prodCommit",
+      "settings",
+      "totals",
+      "tooFewDocs",
+      "conventionCount",
+      "evidenceUnavailableDocs",
+      "repo",
+      "docTypes",
+    ]);
+  });
+
+  it("writes undefined as null and keeps tooFewDocs details", () => {
+    const text = renderReportJson(report(), { tulisVersion: "1" });
+    expect(text).toContain('"frontmatterKey": null');
+    expect(text).toContain('"tooFewDocs": null');
+    expect(text).toContain('"winner": null');
+    const few = renderReportJson(
+      { ...report(), tooFewDocs: { found: 3, needed: 5 } },
+      { tulisVersion: "1" },
+    );
+    expect(few).toContain('"found": 3');
+    expect(few).toContain('"needed": 5');
+  });
+
+  it("rounds shares to 4 decimals", () => {
+    const text = renderReportJson(report(), { tulisVersion: "1" });
+    expect(text).toContain('"share": 0.6667');
+    expect(text).toContain('"share": 0.0643');
+  });
+
+  it("ends with exactly one newline", () => {
+    const text = renderReportJson(report(), { tulisVersion: "1" });
+    expect(text.endsWith("}\n")).toBe(true);
+  });
+
+  it("does not copy fields the renderer does not know", () => {
+    const extra = { ...report(), secret: "leak" } as HouseStyleReport;
+    const text = renderReportJson(extra, { tulisVersion: "1" });
+    expect(text).not.toContain("leak");
+  });
+
+  it("keeps raw values and hostile text as JSON strings", () => {
+    const base = report();
+    const hostile = {
+      ...base,
+      prod: { ...base.prod, branch: "<b>|x</b>\n# H" },
+    };
+    const parsed = JSON.parse(
+      renderReportJson(hostile, { tulisVersion: "1" }),
+    ) as { prodBranch: string };
+    expect(parsed.prodBranch).toBe("<b>|x</b>\n# H");
+  });
+});
