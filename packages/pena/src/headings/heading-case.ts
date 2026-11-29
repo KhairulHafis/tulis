@@ -145,3 +145,13 @@ export function headingCase(
   if (lowerDeciding) return "sentence";
   return upperDeciding ? "title" : undefined;
 }
+
+/** properNounKey of each capitalised word not at a phrase start, no repeats, sorted. */
+export function titleDecidingKeys(tokens: readonly Token[]): string[] {
+  const keys = new Set<string>();
+  for (const word of countableWords(tokens)) {
+    if (word.atStart || word.letterCase !== "upper") continue;
+    keys.add(properNounKey(word.text));
+  }
+  return [...keys].sort();
+}

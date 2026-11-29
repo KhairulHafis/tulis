@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { Token } from "../language/tokens.js";
 import { prepareDoc } from "../prepare/prepare-doc.js";
-import { headingCase, type HeadingCase } from "./heading-case.js";
+import {
+  headingCase,
+  properNounKey,
+  titleDecidingKeys,
+  type HeadingCase,
+} from "./heading-case.js";
 
 function tokensOf(heading: string): readonly Token[] {
   const result = prepareDoc("## " + heading + "\n", "markdown");
@@ -160,4 +165,53 @@ describe("headingCase with proper nouns", () => {
       expect(headingCase(tokensOf(heading), new Set())).toBe(without);
     });
   }
+});
+
+describe("titleDecidingKeys", () => {
+  it("keeps capitalised words that are not at a phrase start", () => {
+    expect(titleDecidingKeys(tokensOf("Install the Agent"))).toEqual(["agent"]);
+    expect(titleDecidingKeys(tokensOf("Working With Secrets"))).toEqual([
+      "secrets",
+    ]);
+  });
+
+  it("leaves out start words and words after a phrase separator", () => {
+    expect(titleDecidingKeys(tokensOf("Tutorial: Deploy Apps"))).toEqual([
+      "apps",
+    ]);
+    expect(titleDecidingKeys(tokensOf("Plan - Deploy Apps Now"))).toEqual([
+      "apps",
+      "now",
+    ]);
+  });
+
+  it("leaves out lowercase words", () => {
+    expect(titleDecidingKeys(tokensOf("Using Secrets as files"))).toEqual([
+      "secrets",
+    ]);
+  });
+
+  it("removes repeats, strips 's and sorts", () => {
+    expect(
+      titleDecidingKeys(tokensOf("Intro To Zebra And Apple And Zebra's Tail")),
+    ).toEqual(["apple", "tail", "zebra"]);
+  });
+
+  it("agrees with headingCase", () => {
+    for (const heading of [
+      "Install the Agent",
+      "Working with Secrets",
+      "Step 3: Add The Secondary Site",
+      "Plan A for the Rollout",
+    ]) {
+      const tokens = tokensOf(heading);
+      const keys = titleDecidingKeys(tokens);
+      expect(headingCase(tokens)).toBe("title");
+      expect(keys.length).toBeGreaterThan(0);
+      expect(headingCase(tokens, new Set(keys))).toBeUndefined();
+      // One key left out is enough to keep the heading title case.
+      expect(headingCase(tokens, new Set(keys.slice(1)))).toBe("title");
+      for (const key of keys) expect(properNounKey(key)).toBe(key);
+    }
+  });
 });

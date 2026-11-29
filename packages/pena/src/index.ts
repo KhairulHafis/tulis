@@ -424,3 +424,41 @@ export {
   MAX_MANIFEST_BYTES,
 } from "./cache/manifests.js";
 export type { Manifest } from "./cache/manifests.js";
+export { buildIndex, MAX_INDEX_WARNINGS } from "./indexer/build-index.js";
+export type {
+  BuildIndexOptions,
+  BuiltIndex,
+  IndexedDoc,
+  IndexedDocOutcome,
+  IndexWarning,
+  IndexStats,
+  IndexProgress,
+} from "./indexer/build-index.js";
+export type {
+  IndexCounts,
+  ScopeCounts,
+  DocTypeCounts,
+  DocTypeAssignment,
+  DimensionCounts,
+  ValueCount,
+} from "./indexer/aggregate.js";
+export { parseDocAnalysis } from "./indexer/analysis-entry.js";
+export {
+  settleHeadingCase,
+  isStillTitle,
+} from "./indexer/settle-heading-case.js";
+export type {
+  DocAnalysis,
+  AnalysedDoc,
+  SkippedAnalysis,
+  StoredFrontmatter,
+  TitleHeading,
+  WordCaseEntry,
+} from "./indexer/doc-analysis.js";
+export { listDocs, selectDocs } from "./indexer/list-docs.js";
+export type {
+  DocFile,
+  DocListing,
+  DocListingWarning,
+  DocSelectionConfig,
+} from "./indexer/list-docs.js";

@@ -30,20 +30,37 @@ export function isPrepareRequest(value: unknown): value is PrepareRequest {
   );
 }
 
-/** Checks the shape of a message from the worker; the content is not audited. */
-export function isWorkerMessage(value: unknown): value is WorkerMessage {
+/** Checks the shape of a result from the preparation worker; the content is not audited. */
+export function isPrepareResult(value: unknown): value is PrepareResult {
+  return (
+    isRecord(value) && (value.kind === "prepared" || value.kind === "skipped")
+  );
+}
+
+/** Worker to main thread, for any kind of result. */
+export type Reply<Result> =
+  | { readonly type: "ready" }
+  | { readonly type: "result"; readonly id: number; readonly result: Result };
+
+/** Checks the shape of a message from a worker; the result is checked by `isResult`. */
+export function isReply<Result>(
+  value: unknown,
+  isResult: (result: unknown) => result is Result,
+): value is Reply<Result> {
   if (!isRecord(value)) {
     return false;
   }
   if (value.type === "ready") {
     return true;
   }
-  if (value.type !== "result" || typeof value.id !== "number") {
-    return false;
-  }
-  const result = value.result;
   return (
-    isRecord(result) &&
-    (result.kind === "prepared" || result.kind === "skipped")
+    value.type === "result" &&
+    typeof value.id === "number" &&
+    isResult(value.result)
   );
+}
+
+/** Checks the shape of a message from the preparation worker. */
+export function isWorkerMessage(value: unknown): value is WorkerMessage {
+  return isReply(value, isPrepareResult);
 }

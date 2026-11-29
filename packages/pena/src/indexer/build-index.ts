@@ -1,0 +1,436 @@
+import { readBlobEntry, writeBlobEntry } from "../cache/blob-entries.js";
+import { createCacheKey } from "../cache/cache-key.js";
+import { findCacheLocation } from "../cache/cache-location.js";
+import { writeManifest } from "../cache/manifests.js";
+import { openCache, type OpenCache } from "../cache/open-cache.js";
+import type { TulisConfig } from "../config/config-types.js";
+import type { VariantGroup } from "../config/variants-types.js";
+import {
+  createDocTypeResolver,
+  type DocType,
+} from "../doc-types/resolve-doc-type.js";
+import type { ExtractionProblemKind } from "../extract/run-extractors.js";
+import {
+  openBlobReader,
+  type BlobReader,
+  type BlobResult,
+} from "../git/blob-reader.js";
+import type { GitRunner } from "../git/git-runner.js";
+import { resolveProdRef, type ProdRef } from "../git/prod-ref.js";
+import {
+  learnProperNouns,
+  sumWordCase,
+  type WordCaseCount,
+} from "../headings/proper-nouns.js";
+import type { FrontmatterData } from "../markdown/frontmatter-data.js";
+import type { MarkdownSyntax } from "../markdown/parse-markdown.js";
+import type { PrepareSkipReason } from "../prepare/prepare-doc.js";
+import { PREPARE_TIME_LIMIT_MS } from "../prepare/doc-preparer.js";
+import {
+  countDocs,
+  settleCounts,
+  summariseAnalysis,
+  type AnalysedSummary,
+  type CountedDoc,
+  type IndexCounts,
+} from "./aggregate.js";
+import { createAnalyserPool } from "./analyser-pool.js";
+import { parseDocAnalysis } from "./analysis-entry.js";
+import type {
+  DocAnalysis,
+  SkippedAnalysis,
+  StoredFrontmatter,
+} from "./doc-analysis.js";
+import { createDocAnalyser } from "./doc-analyser.js";
+import { listDocs, type DocFile, type DocListingWarning } from "./list-docs.js";
+
+export const MAX_INDEX_WARNINGS = 1000;
+
+/** Most blobs read and analysed at once. */
+const MAX_BLOBS_IN_FLIGHT = 64;
+const MAX_WORKERS = 16;
+
+export interface BuildIndexOptions {
+  readonly runner: GitRunner;
+  readonly config: TulisConfig;
+  /** ResolvedGroups.groups: seeds merged with the team's variants. */
+  readonly groups: readonly VariantGroup[];
+  readonly productNames?: readonly string[];
+  /**
+   * Worker threads. Integer, 1 to 16. Default DEFAULT_WORKERS: one worker
+   * meets both the 60 s first-index and the 500 MB memory targets on the
+   * 2,000-doc corpus; each extra worker added about 200 MB for little gain.
+   */
+  readonly workers?: number;
+  /** Milliseconds one doc may take. Default PREPARE_TIME_LIMIT_MS. */
+  readonly timeLimitMs?: number;
+  readonly onProgress?: (progress: IndexProgress) => void;
+}
+
+export interface IndexProgress {
+  readonly done: number;
+  readonly total: number;
+}
+
+export type IndexedDocOutcome =
+  "analysed" | "skipped" | "too-large" | "missing";
+
+export interface IndexedDoc {
+  readonly path: string;
+  readonly blobId: string;
+  readonly syntax: MarkdownSyntax;
+  readonly outcome: IndexedDocOutcome;
+  /** Only for analysed docs. */
+  readonly docType: DocType | undefined;
+}
+
+export type IndexWarning =
+  | DocListingWarning
+  | { readonly kind: "too-large"; readonly path: string; readonly size: number }
+  | { readonly kind: "missing-blob"; readonly path: string }
+  | {
+      readonly kind: "skipped-doc";
+      readonly path: string;
+      readonly reason: Exclude<PrepareSkipReason, "non-english">;
+      readonly message: string | undefined;
+      readonly line: number | undefined;
+      readonly column: number | undefined;
+    }
+  | {
+      readonly kind: "extractor-problem";
+      readonly path: string;
+      readonly extractorId: string;
+      readonly problem: ExtractionProblemKind;
+      readonly count: number;
+    };
+
+export interface IndexStats {
+  /** Doc paths listed. */
+  readonly docs: number;
+  /** Unique blobs among them. */
+  readonly blobs: number;
+  /** Blobs whose analysis came entirely from the cache. */
+  readonly fromCache: number;
+  /** Blobs sent to an analyser in this run (a time-limit skip counts, though it is not stored). */
+  readonly analysed: number;
+  /** Doc paths by outcome other than analysed. */
+  readonly skipped: number;
+  readonly nonEnglish: number;
+  readonly tooLarge: number;
+  readonly missing: number;
+}
+
+export interface BuiltIndex {
+  readonly prod: ProdRef;
+  readonly cacheRebuilt: boolean;
+  /** In path order. */
+  readonly docs: readonly IndexedDoc[];
+  readonly properNouns: ReadonlySet<string>;
+  readonly counts: IndexCounts;
+  readonly stats: IndexStats;
+  readonly warnings: readonly IndexWarning[];
+  readonly moreWarnings: number;
+}
+
+/** What is kept of one blob after it is read, analysed or loaded from the cache. */
+type BlobSummary =
+  | ({ readonly kind: "analysed" } & AnalysedSummary)
+  | { readonly kind: "skipped"; readonly analysis: SkippedAnalysis }
+  | { readonly kind: "too-large"; readonly size: number }
+  | { readonly kind: "missing" };
+
+/** Keeps the first `max` warnings and counts the rest. */
+export function createWarningList(max: number): {
+  add(warning: IndexWarning): void;
+  readonly warnings: IndexWarning[];
+  readonly more: () => number;
+} {
+  const warnings: IndexWarning[] = [];
+  let more = 0;
+  return {
+    add(warning) {
+      if (warnings.length < max) warnings.push(warning);
+      else more += 1;
+    },
+    warnings,
+    more: () => more,
+  };
+}
+
+export const DEFAULT_WORKERS = 1;
+
+function checkWorkers(workers: number | undefined): number {
+  if (workers === undefined) return DEFAULT_WORKERS;
+  if (!Number.isInteger(workers) || workers < 1 || workers > MAX_WORKERS) {
+    throw new Error(
+      `The workers option must be a whole number from 1 to ${String(MAX_WORKERS)}.`,
+    );
+  }
+  return workers;
+}
+
+function summarise(analysis: DocAnalysis): BlobSummary {
+  if (analysis.kind === "skipped") return { kind: "skipped", analysis };
+  return { kind: "analysed", ...summariseAnalysis(analysis) };
+}
+
+/** Runs `task` on every item with at most `limit` running; the next starts as soon as one ends. Stops starting new tasks after a failure, then rethrows the first. */
+export async function runLimited<T>(
+  items: readonly T[],
+  limit: number,
+  task: (item: T) => Promise<void>,
+): Promise<void> {
+  let next = 0;
+  let failure: { readonly error: unknown } | undefined;
+  async function lane(): Promise<void> {
+    while (failure === undefined && next < items.length) {
+      const item = items[next];
+      next += 1;
+      if (item === undefined) continue;
+      try {
+        await task(item);
+      } catch (error) {
+        failure ??= { error };
+      }
+    }
+  }
+  const lanes: Promise<void>[] = [];
+  for (let i = 0; i < Math.min(limit, items.length); i += 1) {
+    lanes.push(lane());
+  }
+  await Promise.all(lanes);
+  if (failure !== undefined) throw failure.error;
+}
+
+function frontmatterData(stored: StoredFrontmatter | undefined) {
+  if (stored === undefined) return undefined;
+  const data: FrontmatterData = {
+    format: stored.format,
+    fields: new Map(stored.fields),
+    warnings: [],
+  };
+  return data;
+}
+
+interface BlobWork {
+  readonly blobId: string;
+  readonly docs: readonly DocFile[];
+}
+
+/** One summary per blob and syntax. */
+function summaryKey(blobId: string, syntax: MarkdownSyntax): string {
+  return `${blobId}|${syntax}`;
+}
+
+/** The first doc of each syntax, in first-seen order. */
+function firstDocBySyntax(
+  docs: readonly DocFile[],
+): Map<MarkdownSyntax, DocFile> {
+  const first = new Map<MarkdownSyntax, DocFile>();
+  for (const doc of docs) {
+    if (!first.has(doc.syntax)) first.set(doc.syntax, doc);
+  }
+  return first;
+}
+
+/** Groups the listed docs by blob, in first-seen order. */
+function uniqueBlobs(docs: readonly DocFile[]): BlobWork[] {
+  const byBlob = new Map<string, DocFile[]>();
+  for (const doc of docs) {
+    const list = byBlob.get(doc.blobId);
+    if (list === undefined) byBlob.set(doc.blobId, [doc]);
+    else list.push(doc);
+  }
+  return [...byBlob].map(([blobId, list]) => ({ blobId, docs: list }));
+}
+
+/**
+ * Indexes the docs at the prod commit: reuses cached analyses, analyses new
+ * blobs on worker threads, saves entries and the manifest, learns proper
+ * nouns, settles heading case, decides doc types and adds up the counts.
+ * Rejects with NoProdRefError, GitCommandError, CacheError or GlobError;
+ * never for a single doc's problem. Throws Error for bad options.
+ */
+export async function buildIndex(
+  options: BuildIndexOptions,
+): Promise<BuiltIndex> {
+  const { runner, config, groups } = options;
+  const workerCount = checkWorkers(options.workers);
+  const prod = await resolveProdRef(runner, config.prodBranch);
+  const listing = await listDocs(runner, prod.commit, config);
+  const resolver = createDocTypeResolver(config);
+  const cache: OpenCache = await openCache(
+    await findCacheLocation(runner),
+    createCacheKey(groups),
+  );
+
+  const blobs = uniqueBlobs(listing.docs);
+  const summaries = new Map<string, BlobSummary>();
+  let fromCache = 0;
+  let analysedBlobs = 0;
+  let done = 0;
+  const total = listing.docs.length;
+  options.onProgress?.({ done, total });
+
+  const pool = createAnalyserPool(workerCount, () =>
+    createDocAnalyser({
+      groups,
+      timeLimitMs: options.timeLimitMs ?? PREPARE_TIME_LIMIT_MS,
+      ...(options.productNames === undefined
+        ? {}
+        : { productNames: options.productNames }),
+    }),
+  );
+  let reader: BlobReader | undefined;
+  try {
+    reader = openBlobReader(runner, { maxBlobBytes: config.maxFileSize });
+    const blobReader = reader;
+
+    const processBlob = async (work: BlobWork): Promise<void> => {
+      const cached = await readBlobEntry(cache, work.blobId, parseDocAnalysis);
+      // The entry keeps the syntax of the first path that stored it. A path
+      // with another syntax is analysed for its own syntax and not stored,
+      // so two runs never overwrite each other's entry.
+      let mayStore = cached.kind !== "found";
+      let blob: BlobResult | undefined;
+      let analysedHere = false;
+      let usedEntry = false;
+      for (const [syntax, firstDoc] of firstDocBySyntax(work.docs)) {
+        const key = summaryKey(work.blobId, syntax);
+        if (cached.kind === "found" && cached.value.syntax === syntax) {
+          summaries.set(key, summarise(cached.value));
+          usedEntry = true;
+          continue;
+        }
+        blob ??= await blobReader.read(work.blobId);
+        if (blob.kind === "too-large") {
+          summaries.set(key, { kind: "too-large", size: blob.size });
+        } else if (blob.kind === "missing") {
+          summaries.set(key, { kind: "missing" });
+        } else {
+          const analysis = await pool.analyse(
+            blob.content.toString("utf8"),
+            firstDoc.syntax,
+          );
+          analysedHere = true;
+          // A time limit can be a busy machine, so the next run tries again.
+          const timedOut =
+            analysis.kind === "skipped" && analysis.reason === "time-limit";
+          if (mayStore && !timedOut) {
+            await writeBlobEntry(cache, work.blobId, analysis);
+            mayStore = false;
+          }
+          summaries.set(key, summarise(analysis));
+        }
+      }
+      if (analysedHere) analysedBlobs += 1;
+      else if (usedEntry) fromCache += 1;
+      done += work.docs.length;
+      options.onProgress?.({ done, total });
+    };
+
+    await runLimited(blobs, MAX_BLOBS_IN_FLIGHT, processBlob);
+  } catch (error) {
+    // The real error wins over any failure to close.
+    await Promise.allSettled([pool.close(), reader?.close()]);
+    throw error;
+  }
+  // After success, a failure to close is reported.
+  const closing = await Promise.allSettled([pool.close(), reader.close()]);
+  for (const result of closing) {
+    if (result.status === "rejected") throw result.reason as unknown;
+  }
+
+  // Proper nouns come from every analysed doc path (a shared blob counts per path).
+  function* wordCases(): Generator<ReadonlyMap<string, WordCaseCount>> {
+    for (const doc of listing.docs) {
+      const summary = summaries.get(summaryKey(doc.blobId, doc.syntax));
+      if (summary?.kind === "analysed") yield summary.wordCase;
+    }
+  }
+  const properNouns = learnProperNouns(sumWordCase(wordCases()));
+
+  const warnings = createWarningList(MAX_INDEX_WARNINGS);
+  for (const warning of listing.warnings) warnings.add(warning);
+
+  const indexed: IndexedDoc[] = [];
+  let skipped = 0;
+  let nonEnglish = 0;
+  let tooLarge = 0;
+  let missing = 0;
+  function* countedDocs(): Generator<CountedDoc> {
+    for (const doc of listing.docs) {
+      const summary = summaries.get(summaryKey(doc.blobId, doc.syntax));
+      const base = { path: doc.path, blobId: doc.blobId, syntax: doc.syntax };
+      if (summary === undefined) {
+        throw new Error("A listed blob has no result.");
+      }
+      if (summary.kind === "analysed") {
+        const docType = resolver.resolve(
+          doc.path,
+          frontmatterData(summary.frontmatter),
+        );
+        indexed.push({ ...base, outcome: "analysed", docType });
+        yield { docType, counts: settleCounts(summary, properNouns) };
+        for (const problem of summary.problems) {
+          warnings.add({
+            kind: "extractor-problem",
+            path: doc.path,
+            extractorId: problem.extractorId,
+            problem: problem.kind,
+            count: problem.count,
+          });
+        }
+      } else if (summary.kind === "skipped") {
+        indexed.push({ ...base, outcome: "skipped", docType: undefined });
+        skipped += 1;
+        const analysis = summary.analysis;
+        if (analysis.reason === "non-english") {
+          nonEnglish += 1;
+        } else {
+          warnings.add({
+            kind: "skipped-doc",
+            path: doc.path,
+            reason: analysis.reason,
+            message: analysis.message,
+            line: analysis.line,
+            column: analysis.column,
+          });
+        }
+      } else if (summary.kind === "too-large") {
+        indexed.push({ ...base, outcome: "too-large", docType: undefined });
+        tooLarge += 1;
+        warnings.add({ kind: "too-large", path: doc.path, size: summary.size });
+      } else {
+        indexed.push({ ...base, outcome: "missing", docType: undefined });
+        missing += 1;
+        warnings.add({ kind: "missing-blob", path: doc.path });
+      }
+    }
+  }
+  const counts = countDocs(countedDocs());
+
+  const files = new Map<string, string>();
+  for (const doc of listing.docs) files.set(doc.path, doc.blobId);
+  await writeManifest(cache, { commit: prod.commit, files });
+
+  return {
+    prod,
+    cacheRebuilt: cache.rebuilt,
+    docs: indexed,
+    properNouns,
+    counts,
+    stats: {
+      docs: listing.docs.length,
+      blobs: blobs.length,
+      fromCache,
+      analysed: analysedBlobs,
+      skipped,
+      nonEnglish,
+      tooLarge,
+      missing,
+    },
+    warnings: warnings.warnings,
+    moreWarnings: warnings.more(),
+  };
+}
