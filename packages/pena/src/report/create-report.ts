@@ -1,5 +1,6 @@
 import type { TulisConfig } from "../config/config-types.js";
 import type { VariantGroup } from "../config/variants-types.js";
+import { readCommitDate } from "../git/commit-date.js";
 import type { GitRunner } from "../git/git-runner.js";
 import type { BuiltIndex } from "../indexer/build-index.js";
 import {
@@ -23,7 +24,8 @@ export async function createHouseStyleReport(
   options: CreateReportOptions,
 ): Promise<HouseStyleReport> {
   const { runner, groups, index, config } = options;
-  const report = buildHouseStyleReport(index, config);
+  const committedAt = await readCommitDate(runner, index.prod.commit);
+  const report = buildHouseStyleReport(index, config, committedAt);
   const collected = await collectEvidence({
     runner,
     groups,

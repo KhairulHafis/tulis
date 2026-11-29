@@ -201,6 +201,7 @@ function buildDocType(
 export function buildHouseStyleReport(
   index: BuiltIndex,
   config: TulisConfig,
+  committedAt: string,
 ): HouseStyleReport {
   const settings: ConventionSettings = {
     threshold: config.threshold,
@@ -232,6 +233,7 @@ export function buildHouseStyleReport(
       branch: index.prod.branch,
       ref: index.prod.ref,
       commit: index.prod.commit,
+      committedAt,
     },
     settings: {
       threshold: config.threshold,

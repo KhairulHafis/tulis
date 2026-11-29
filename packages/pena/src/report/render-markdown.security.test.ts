@@ -116,7 +116,12 @@ function hostileReport(h: string): HouseStyleReport {
     winner: undefined,
   };
   return {
-    prod: { branch: h, ref: `refs/remotes/${h}`, commit: "<b>`|x[y](z)" },
+    prod: {
+      branch: h,
+      ref: `refs/remotes/${h}`,
+      commit: "<b>`|x[y](z)",
+      committedAt: "2026-11-26T14:03:11+01:00",
+    },
     settings: {
       threshold: 0.8,
       minDocs: 5,

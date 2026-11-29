@@ -5,6 +5,7 @@
   "prodBranch": "main",
   "prodRef": "refs/heads/main",
   "prodCommit": "d339cacbe0fef1d072af570530e6a97a640de1da",
+  "prodCommitDate": "2026-01-01T00:00:00+00:00",
   "settings": {
     "threshold": 0.8,
     "minDocs": 5,

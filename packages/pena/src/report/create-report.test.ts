@@ -15,6 +15,9 @@ import { renderReportMarkdown } from "./render-markdown.js";
 // The tests index a real repo through a worker thread; give each 60 seconds.
 const T = 60_000;
 
+// Three days after the test repo's only commit (2026-01-01).
+const NOW = new Date("2026-01-04T00:00:00Z");
+
 const CONFIG: TulisConfig = { ...DEFAULT_CONFIG };
 const GROUPS: VariantGroup[] = [
   {
@@ -103,16 +106,35 @@ afterAll(() => {
 });
 
 describe("createHouseStyleReport", () => {
-  it("matches the Markdown and JSON snapshots", { timeout: T }, async () => {
+  it("reads the prod commit date from git", { timeout: T }, async () => {
     const report = await createHouseStyleReport({
       runner,
       groups: GROUPS,
       index,
       config: CONFIG,
     });
-    await expect(renderReportMarkdown(report)).toMatchFileSnapshot(
-      "__snapshots__/house-style-report.md",
-    );
+    const expected = (
+      await repo.git(["log", "-1", "--format=%cI", index.prod.commit])
+    ).trim();
+    expect(expected).toMatch(/^2026-01-01T/);
+    expect(report.prod.committedAt).toBe(expected);
+  });
+
+  it("matches the Markdown and JSON snapshots", { timeout: T }, async () => {
+    const built = await createHouseStyleReport({
+      runner,
+      groups: GROUPS,
+      index,
+      config: CONFIG,
+    });
+    // Git versions differ on how %cI writes UTC ("Z" or "+00:00"); pin it.
+    const report = {
+      ...built,
+      prod: { ...built.prod, committedAt: "2026-01-01T00:00:00+00:00" },
+    };
+    await expect(
+      renderReportMarkdown(report, { now: NOW }),
+    ).toMatchFileSnapshot("__snapshots__/house-style-report.md");
     await expect(
       renderReportJson(report, { tulisVersion: "0.0.0-test" }),
     ).toMatchFileSnapshot("__snapshots__/house-style-report.json");
