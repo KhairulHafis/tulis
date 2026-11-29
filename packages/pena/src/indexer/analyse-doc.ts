@@ -1,0 +1,119 @@
+import type { ExtractorRegistry } from "../extract/registry.js";
+import { runExtractors } from "../extract/run-extractors.js";
+import { titleDecidingKeys } from "../headings/heading-case.js";
+import { headingUnits } from "../headings/heading-units.js";
+import {
+  countWordCase,
+  MAX_PROPER_NOUN_KEY_LENGTH,
+} from "../headings/proper-nouns.js";
+import {
+  MAX_FRONTMATTER_VALUE_LENGTH,
+  type FrontmatterData,
+} from "../markdown/frontmatter-data.js";
+import type { MarkdownSyntax } from "../markdown/parse-markdown.js";
+import type { ProductNameMatcher } from "../markdown/product-names.js";
+import { prepareDoc, type PreparedDoc } from "../prepare/prepare-doc.js";
+import {
+  MAX_TITLE_HEADING_KEYS,
+  type DocAnalysis,
+  type StoredFrontmatter,
+  type TitleHeading,
+  type WordCaseEntry,
+} from "./doc-analysis.js";
+
+export interface AnalyseOptions {
+  /** Built once from createBuiltInExtractors({ groups }) with no properNouns. */
+  readonly registry: ExtractorRegistry;
+  readonly productNames?: ProductNameMatcher;
+}
+
+function storeFrontmatter(
+  data: FrontmatterData | undefined,
+): StoredFrontmatter | undefined {
+  if (data === undefined) return undefined;
+  // The stored entry check refuses keys over the value limit, so such a field
+  // is left out rather than making the whole analysis unreadable.
+  const fields = [...data.fields].filter(
+    ([key]) => key.length <= MAX_FRONTMATTER_VALUE_LENGTH,
+  );
+  return { format: data.format, fields };
+}
+
+function rangeKey(level: string, start: number, end: number): string {
+  return level + ":" + String(start) + ":" + String(end);
+}
+
+/** The heading units' deciding keys, by level and range. */
+function decidingKeysByRange(doc: PreparedDoc): Map<string, string[]> {
+  const byRange = new Map<string, string[]>();
+  for (const unit of headingUnits(doc)) {
+    const key = rangeKey(unit.level, unit.range.start, unit.range.end);
+    if (!byRange.has(key)) byRange.set(key, titleDecidingKeys(unit.tokens));
+  }
+  return byRange;
+}
+
+/** A key longer than the limit can never be learned, so such a heading is left out. */
+function canBeLearned(keys: readonly string[]): boolean {
+  return (
+    keys.length > 0 &&
+    keys.length <= MAX_TITLE_HEADING_KEYS &&
+    keys.every((key) => key.length <= MAX_PROPER_NOUN_KEY_LENGTH)
+  );
+}
+
+function wordCaseEntries(doc: PreparedDoc): WordCaseEntry[] {
+  const entries: WordCaseEntry[] = [];
+  for (const [key, count] of countWordCase(doc)) {
+    entries.push([key, count.upper, count.lower]);
+  }
+  // Plain string order (UTF-16 code units), never locale order.
+  return entries.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+}
+
+/** Prepares one doc and keeps everything the indexer needs. Plain JSON data out. */
+export function analyseDoc(
+  text: string,
+  syntax: MarkdownSyntax,
+  options: AnalyseOptions,
+): DocAnalysis {
+  const doc = prepareDoc(
+    text,
+    syntax,
+    options.productNames === undefined
+      ? {}
+      : { productNames: options.productNames },
+  );
+  if (doc.kind === "skipped") {
+    return {
+      kind: "skipped",
+      syntax: doc.syntax,
+      reason: doc.reason,
+      message: doc.message,
+      line: doc.line,
+      column: doc.column,
+    };
+  }
+  const { observations, problems } = runExtractors(options.registry, doc);
+  const keysByRange = decidingKeysByRange(doc);
+  const titleHeadings: TitleHeading[] = [];
+  observations.forEach((observation, index) => {
+    const level = /^heading\.case\.(h1|h2plus)$/.exec(observation.dimension);
+    if (level?.[1] === undefined || observation.value !== "title") return;
+    const keys = keysByRange.get(
+      rangeKey(level[1], observation.range.start, observation.range.end),
+    );
+    if (keys !== undefined && canBeLearned(keys)) {
+      titleHeadings.push({ observation: index, keys });
+    }
+  });
+  return {
+    kind: "analysed",
+    syntax: doc.syntax,
+    frontmatter: storeFrontmatter(doc.frontmatter),
+    observations,
+    titleHeadings,
+    wordCase: wordCaseEntries(doc),
+    problems,
+  };
+}

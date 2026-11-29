@@ -179,6 +179,28 @@ describe("pena", () => {
     }
   });
 
+  it("exports the indexer functions", () => {
+    const exported: Record<string, unknown> = { ...pena };
+    for (const name of [
+      "buildIndex",
+      "parseDocAnalysis",
+      "settleHeadingCase",
+      "isStillTitle",
+      "listDocs",
+      "selectDocs",
+    ]) {
+      expect(typeof exported[name], name).toBe("function");
+    }
+    expect(exported.MAX_INDEX_WARNINGS).toBe(1000);
+    for (const name of [
+      "createAnalyserPool",
+      "countDocs",
+      "createWarningList",
+    ]) {
+      expect(name in exported, name).toBe(false);
+    }
+  });
+
   it("keeps the tree helpers internal", () => {
     const exported: Record<string, unknown> = { ...pena };
     for (const name of ["walkTree", "isIgnored", "nodeRange", "RangeIndex"]) {

@@ -1,0 +1,180 @@
+import { describe, expect, it } from "vitest";
+import { MAX_OBSERVATIONS_PER_EXTRACTOR } from "../extract/observation.js";
+import { MAX_STORED_OBSERVATIONS, parseDocAnalysis } from "./analysis-entry.js";
+
+type Json = Record<string, unknown>;
+
+function observation(index: number): Json {
+  return {
+    dimension: "term.sign-in",
+    value: "log-in",
+    range: { start: index, end: index + 1 },
+    line: 1,
+    text: "Use log-in.",
+  };
+}
+
+function doc(extra: Json = {}): Json {
+  return {
+    kind: "analysed",
+    syntax: "markdown",
+    observations: [],
+    titleHeadings: [],
+    wordCase: [],
+    problems: [],
+    ...extra,
+  };
+}
+
+function sortedKeys(count: number): string[] {
+  return Array.from(
+    { length: count },
+    (_, i) => "k" + String(i).padStart(6, "0"),
+  );
+}
+
+describe("count limits", () => {
+  it("derives the observation limit from the built-in extractors", () => {
+    expect(MAX_STORED_OBSERVATIONS % MAX_OBSERVATIONS_PER_EXTRACTOR).toBe(0);
+    expect(MAX_STORED_OBSERVATIONS).toBeGreaterThan(
+      MAX_OBSERVATIONS_PER_EXTRACTOR,
+    );
+  });
+
+  it("accepts observations at the limit and refuses one more", () => {
+    const item = observation(0);
+    const list = new Array<Json>(MAX_STORED_OBSERVATIONS).fill(item);
+    expect(parseDocAnalysis(doc({ observations: list }))).toBeDefined();
+    const over = [...list, item];
+    expect(parseDocAnalysis(doc({ observations: over }))).toBeUndefined();
+  });
+
+  it("accepts 10,000 word-case entries and refuses one more", () => {
+    const entries = sortedKeys(10_001).map((key) => [key, 1, 1]);
+    const atLimit = entries.slice(0, 10_000);
+    expect(parseDocAnalysis(doc({ wordCase: atLimit }))).toBeDefined();
+    expect(parseDocAnalysis(doc({ wordCase: entries }))).toBeUndefined();
+  });
+
+  it("accepts 200 frontmatter fields and refuses one more", () => {
+    const fields = sortedKeys(201).map((key) => [key, "v"]);
+    const make = (list: unknown[]): Json =>
+      doc({ frontmatter: { format: "toml", fields: list } });
+    expect(parseDocAnalysis(make(fields.slice(0, 200)))).toBeDefined();
+    expect(parseDocAnalysis(make(fields))).toBeUndefined();
+  });
+
+  it("accepts 50 title keys and refuses one more", () => {
+    const keys = sortedKeys(51);
+    const make = (list: string[]): Json =>
+      doc({
+        observations: [
+          { ...observation(0), dimension: "heading.case.h1", value: "title" },
+        ],
+        titleHeadings: [{ observation: 0, keys: list }],
+      });
+    expect(parseDocAnalysis(make(keys.slice(0, 50)))).toBeDefined();
+    expect(parseDocAnalysis(make(keys))).toBeUndefined();
+  });
+
+  it("refuses more problems than extractors and kinds allow", () => {
+    const problems = Array.from({ length: 1000 }, (_, i) => ({
+      extractorId: "term.n" + String(i),
+      kind: "threw",
+      count: 1,
+    }));
+    expect(parseDocAnalysis(doc({ problems }))).toBeUndefined();
+  });
+
+  it("refuses more title headings than observations", () => {
+    const titleHeadings = [
+      { observation: 0, keys: ["a"] },
+      { observation: 1, keys: ["a"] },
+    ];
+    expect(parseDocAnalysis(doc({ titleHeadings }))).toBeUndefined();
+  });
+});
+
+describe("hostile data", () => {
+  it("refuses deep nesting in a field value, fast", () => {
+    let nested: unknown[] = [];
+    const root = nested;
+    for (let i = 0; i < 100_000; i++) {
+      const next: unknown[] = [];
+      nested.push(next);
+      nested = next;
+    }
+    const started = performance.now();
+    expect(
+      parseDocAnalysis(
+        doc({ frontmatter: { format: "yaml", fields: [["a", root]] } }),
+      ),
+    ).toBeUndefined();
+    expect(
+      parseDocAnalysis(
+        doc({ observations: [{ ...observation(0), text: root }] }),
+      ),
+    ).toBeUndefined();
+    expect(parseDocAnalysis(doc({ extra: root }))).toBeUndefined();
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it.each(["__proto__", "constructor", "prototype"])(
+    "refuses %s as an extra own key at every level",
+    (name) => {
+      const withName = (text: string): unknown =>
+        JSON.parse(text.replace("NAME", name));
+      const top = withName(
+        '{"kind":"skipped","syntax":"mdx","reason":"too-deep","NAME":{"x":1}}',
+      );
+      expect(parseDocAnalysis(top)).toBeUndefined();
+      const inner = withName(
+        '{"kind":"analysed","syntax":"mdx","observations":[{"dimension":"term.a","value":"v","range":{"start":0,"end":1,"NAME":1},"line":1,"text":""}],"titleHeadings":[],"wordCase":[],"problems":[]}',
+      );
+      expect(parseDocAnalysis(inner)).toBeUndefined();
+    },
+  );
+
+  it.each(["__proto__", "constructor", "prototype"])(
+    "keeps %s as plain data in a frontmatter key",
+    (name) => {
+      const fields = JSON.parse(`[["${name}","v"]]`) as unknown;
+      const result = parseDocAnalysis(
+        doc({ frontmatter: { format: "yaml", fields } }),
+      );
+      expect(result?.kind === "analysed" && result.frontmatter?.fields).toEqual(
+        [[name, "v"]],
+      );
+      expect(Object.getPrototypeOf({}) as unknown).toBe(Object.prototype);
+      expect(({} as Json)["polluted"]).toBeUndefined();
+    },
+  );
+
+  it("does not read inherited keys", () => {
+    const inherited = Object.create({
+      kind: "skipped",
+      syntax: "mdx",
+      reason: "too-deep",
+    }) as unknown;
+    expect(parseDocAnalysis(inherited)).toBeUndefined();
+  });
+
+  it("accepts an object without a prototype", () => {
+    const json = Object.assign(Object.create(null) as Json, doc());
+    expect(parseDocAnalysis(json)).toBeDefined();
+  });
+
+  it("parses a large valid entry quickly", () => {
+    const observations = Array.from({ length: 50_000 }, (_, i) =>
+      observation(i),
+    );
+    const input = JSON.parse(JSON.stringify(doc({ observations }))) as unknown;
+    const started = performance.now();
+    const result = parseDocAnalysis(input);
+    const elapsed = performance.now() - started;
+    expect(result?.kind === "analysed" && result.observations.length).toBe(
+      50_000,
+    );
+    expect(elapsed).toBeLessThan(500);
+  });
+});
