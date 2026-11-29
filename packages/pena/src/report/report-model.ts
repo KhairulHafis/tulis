@@ -125,6 +125,8 @@ export interface HouseStyleReport {
     readonly ref: string;
     /** Full commit ID. */
     readonly commit: string;
+    /** Committer date of the prod commit, ISO 8601 as git prints %cI. */
+    readonly committedAt: string;
   };
   readonly settings: {
     readonly threshold: number;

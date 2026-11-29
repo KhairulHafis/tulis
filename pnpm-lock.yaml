@@ -215,6 +215,13 @@ importers:
       '@tulis/pena':
         specifier: workspace:*
         version: link:../pena
+      commander:
+        specifier: 15.1.0
+        version: 15.1.0
+    devDependencies:
+      '@tulis/testkit':
+        specifier: workspace:*
+        version: link:../testkit
 
   packages/pena:
     dependencies:
@@ -641,6 +648,10 @@ packages:
 
   character-reference-invalid@2.0.1:
     resolution: {integrity: sha512-iBZ4F4wRbyORVsu0jPV7gXkOsGYjGHPmAyv+HiHG8gi5PtC9KI2j1+v8/tlibRvjoWX027ypmG/n0HtO5t7unw==}
+
+  commander@15.1.0:
+    resolution: {integrity: sha512-cgnQ88TRrWcC7pVq46RzJVRMktu3W2RcbnoidnfBsl1bmDCBwJS/udcIZpKoCrbAYYaCqsz1yZCVIgbIaU3ddQ==}
+    engines: {node: '>=22.12.0'}
 
   compromise@14.20.0:
     resolution: {integrity: sha512-XFtjCI4hs8jde5uY/3KqlKQ12dt4h1mAYVPnss0o91ia0971VdluY4ZN9GlxbV9zI8DW2YP+NzGqpnsFFidenA==}
@@ -1765,6 +1776,8 @@ snapshots:
   character-entities@2.0.2: {}
 
   character-reference-invalid@2.0.1: {}
+
+  commander@15.1.0: {}
 
   compromise@14.20.0:
     dependencies:

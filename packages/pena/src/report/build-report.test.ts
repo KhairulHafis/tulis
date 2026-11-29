@@ -25,6 +25,7 @@ import type {
   HouseStyleReport,
 } from "./report-model.js";
 
+const COMMITTED_AT = "2026-11-26T14:03:11+01:00";
 const SETTINGS = { threshold: 0.8, minDocs: 5 };
 
 /** Value counts where observations equal docs. */
@@ -260,7 +261,7 @@ describe("buildHouseStyleReport", () => {
         [SECTIONS_DIMENSION]: counts({ intro: 10 }),
       }),
     );
-    const report = buildHouseStyleReport(index, config());
+    const report = buildHouseStyleReport(index, config(), COMMITTED_AT);
     expect(report.repo.dimensions.map((d) => d.dimension)).toEqual(["a", "b"]);
     expect(report.conventionCount).toBe(2);
   });
@@ -277,7 +278,8 @@ describe("buildHouseStyleReport", () => {
         }),
       }),
     );
-    const sections = buildHouseStyleReport(index, config()).repo.commonSections;
+    const sections = buildHouseStyleReport(index, config(), COMMITTED_AT).repo
+      .commonSections;
     expect(sections.map((s) => s.name)).toEqual(["big", "alpha", "zeta"]);
     expect(sections[0]?.share).toBe(0.75);
   });
@@ -288,7 +290,8 @@ describe("buildHouseStyleReport", () => {
         [SECTIONS_DIMENSION]: counts({ ten: 10, nine: 9, few: 4 }),
       }),
     );
-    const sections = buildHouseStyleReport(index, config()).repo.commonSections;
+    const sections = buildHouseStyleReport(index, config(), COMMITTED_AT).repo
+      .commonSections;
     expect(sections.map((s) => s.name)).toEqual(["ten"]);
   });
 
@@ -300,7 +303,8 @@ describe("buildHouseStyleReport", () => {
     const index = makeIndex(
       scope(10, { [SECTIONS_DIMENSION]: counts(entries) }),
     );
-    const sections = buildHouseStyleReport(index, config()).repo.commonSections;
+    const sections = buildHouseStyleReport(index, config(), COMMITTED_AT).repo
+      .commonSections;
     expect(sections).toHaveLength(MAX_SECTIONS_SHOWN);
     expect(sections[0]?.name).toBe("s00");
   });
@@ -312,11 +316,13 @@ describe("buildHouseStyleReport", () => {
       config({
         docTypes: { frontmatterKey: "type", rules: [] },
       }),
+      COMMITTED_AT,
     );
     expect(report.prod).toEqual({
       branch: "main",
       ref: "refs/remotes/origin/main",
       commit: "abc123",
+      committedAt: COMMITTED_AT,
     });
     expect(report.settings).toEqual({
       threshold: 0.8,
@@ -338,9 +344,17 @@ describe("buildHouseStyleReport", () => {
   });
 
   it("sets tooFewDocs when analysed docs are below minDocs", () => {
-    const report = buildHouseStyleReport(makeIndex(scope(4, {})), config());
+    const report = buildHouseStyleReport(
+      makeIndex(scope(4, {})),
+      config(),
+      COMMITTED_AT,
+    );
     expect(report.tooFewDocs).toEqual({ found: 4, needed: 5 });
-    const enough = buildHouseStyleReport(makeIndex(scope(5, {})), config());
+    const enough = buildHouseStyleReport(
+      makeIndex(scope(5, {})),
+      config(),
+      COMMITTED_AT,
+    );
     expect(enough.tooFewDocs).toBeUndefined();
   });
 
@@ -352,7 +366,7 @@ describe("buildHouseStyleReport", () => {
         c: counts({ x: 1 }),
       }),
     );
-    const report = buildHouseStyleReport(index, config());
+    const report = buildHouseStyleReport(index, config(), COMMITTED_AT);
     expect(report.conventionCount).toBe(1);
   });
 });
@@ -383,6 +397,7 @@ describe("doc types", () => {
     const report = buildHouseStyleReport(
       index,
       config({ docTypes: { frontmatterKey: undefined, rules } }),
+      COMMITTED_AT,
     );
     expect(report.docTypes.map((t) => t.type)).toEqual([
       "guide",
@@ -409,7 +424,7 @@ describe("doc types", () => {
       five: docType(5, dims),
       four: docType(4, dims),
     });
-    const report = buildHouseStyleReport(index, config());
+    const report = buildHouseStyleReport(index, config(), COMMITTED_AT);
     const five = report.docTypes.find((t) => t.type === "five");
     const four = report.docTypes.find((t) => t.type === "four");
     expect(five?.ownCounts).toBe(true);
@@ -427,7 +442,7 @@ describe("doc types", () => {
     const index = makeIndex(scope(50, repoDims), {
       t: docType(10, typeDims),
     });
-    const report = buildHouseStyleReport(index, config());
+    const report = buildHouseStyleReport(index, config(), COMMITTED_AT);
     return (report.docTypes[0]?.differences ?? []).map((d) => d.dimension);
   }
 
@@ -505,7 +520,7 @@ describe("doc types", () => {
         constructor: docType(6, {}),
       },
     );
-    const report = buildHouseStyleReport(index, config());
+    const report = buildHouseStyleReport(index, config(), COMMITTED_AT);
     expect(report.docTypes.map((t) => t.type)).toContain("__proto__");
     expect(report.docTypes.map((t) => t.type)).toContain("constructor");
     const proto = report.docTypes.find((t) => t.type === "__proto__");
@@ -540,7 +555,11 @@ function hand(
 }
 
 function handReport(): HouseStyleReport {
-  const base = buildHouseStyleReport(makeIndex(scope(30, {})), config());
+  const base = buildHouseStyleReport(
+    makeIndex(scope(30, {})),
+    config(),
+    COMMITTED_AT,
+  );
   return {
     ...base,
     repo: {
@@ -585,7 +604,11 @@ describe("listEvidenceRequests", () => {
   });
 
   it("asks for nothing when there are no dimensions", () => {
-    const report = buildHouseStyleReport(makeIndex(scope(3, {})), config());
+    const report = buildHouseStyleReport(
+      makeIndex(scope(3, {})),
+      config(),
+      COMMITTED_AT,
+    );
     expect(listEvidenceRequests(report)).toEqual([]);
   });
 });

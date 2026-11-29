@@ -73,11 +73,15 @@ export type {
   SkipReason,
   LsTreeRecord,
 } from "./git/list-tree.js";
+export { toSafeText } from "./git/safe-text.js";
+export type { SafeTextOptions } from "./git/safe-text.js";
 export { classifyTreeMode, TREE_ENTRY_OBJECT_TYPE } from "./git/tree-entry.js";
 export type { TreeEntryKind } from "./git/tree-entry.js";
 export { diffTrees, parseDiffTree } from "./git/diff-tree.js";
 export type { TreeDiff, TreeChange, TreeChangeKind } from "./git/diff-tree.js";
 export { resolveHead, findMergeBase } from "./git/merge-base.js";
+export { readCommitDate } from "./git/commit-date.js";
+export { describeCommitAge, formatCommitDay } from "./report/commit-age.js";
 export type { MergeBaseResult } from "./git/merge-base.js";
 export { readFileAtCommit } from "./git/read-at-commit.js";
 export type { FileAtCommit } from "./git/read-at-commit.js";

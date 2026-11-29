@@ -1,6 +1,2 @@
-// Placeholder that proves the package wiring, to be replaced by real code.
-import { engineName } from "@tulis/pena";
-
-export function describeCli(): string {
-  return `Tulis CLI, running on the ${engineName} engine`;
-}
+export { runCli } from "./run-cli.js";
+export type { CliIo, CliStream } from "./cli-io.js";

@@ -8,6 +8,7 @@ function report(): HouseStyleReport {
       branch: "main",
       ref: "refs/remotes/origin/main",
       commit: "0123456789abcdef0123456789abcdef01234567",
+      committedAt: "2026-11-26T14:03:11+01:00",
     },
     settings: {
       threshold: 0.8,
@@ -94,6 +95,7 @@ describe("renderReportJson", () => {
         "prodBranch": "main",
         "prodRef": "refs/remotes/origin/main",
         "prodCommit": "0123456789abcdef0123456789abcdef01234567",
+        "prodCommitDate": "2026-11-26T14:03:11+01:00",
         "settings": {
           "threshold": 0.8,
           "minDocs": 5,
@@ -218,6 +220,7 @@ describe("renderReportJson", () => {
       "prodBranch",
       "prodRef",
       "prodCommit",
+      "prodCommitDate",
       "settings",
       "totals",
       "tooFewDocs",

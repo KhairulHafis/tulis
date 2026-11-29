@@ -82,6 +82,7 @@ export function renderReportJson(
     prodBranch: report.prod.branch,
     prodRef: report.prod.ref,
     prodCommit: report.prod.commit,
+    prodCommitDate: report.prod.committedAt,
     settings: {
       threshold: report.settings.threshold,
       minDocs: report.settings.minDocs,

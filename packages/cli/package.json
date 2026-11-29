@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "bin": {
+    "tulis": "./dist/main.js"
+  },
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -10,6 +13,10 @@
     }
   },
   "dependencies": {
-    "@tulis/pena": "workspace:*"
+    "@tulis/pena": "workspace:*",
+    "commander": "15.1.0"
+  },
+  "devDependencies": {
+    "@tulis/testkit": "workspace:*"
   }
 }

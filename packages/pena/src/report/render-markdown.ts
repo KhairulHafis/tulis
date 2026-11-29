@@ -2,6 +2,7 @@
  * The house style report as Markdown for people. All text from the repo is
  * escaped (see markdown-escape.ts); the rest is wording fixed here.
  */
+import { describeCommitAge, formatCommitDay } from "./commit-age.js";
 import {
   CATEGORY_ORDER,
   categoryOf,
@@ -225,11 +226,17 @@ function notCounted(report: HouseStyleReport): string[] {
   return lines.length === 0 ? [] : ["## Not counted", lines.join("\n")];
 }
 
-export function renderReportMarkdown(report: HouseStyleReport): string {
+export function renderReportMarkdown(
+  report: HouseStyleReport,
+  options: { readonly now?: Date } = {},
+): string {
+  const now = options.now ?? new Date();
   const blocks: string[] = ["# House style report"];
-  const { branch, ref, commit } = report.prod;
+  const { branch, ref, commit, committedAt } = report.prod;
+  const day = escapeMarkdownText(formatCommitDay(committedAt));
+  const age = escapeMarkdownText(describeCommitAge(committedAt, now));
   blocks.push(
-    `Prod: branch ${escapeMarkdownText(branch)}, ref ${escapeMarkdownText(shortRef(ref))}, commit ${escapeMarkdownText(commit.slice(0, 7))}.`,
+    `Prod: branch ${escapeMarkdownText(branch)}, ref ${escapeMarkdownText(shortRef(ref))}, commit ${escapeMarkdownText(commit.slice(0, 7))}, as of ${day} (${age}).`,
   );
   let summary = `Tulis learned ${plural(report.conventionCount, "convention")} from ${plural(report.totals.analysedDocs, "doc")}.`;
   if (report.tooFewDocs !== undefined) {

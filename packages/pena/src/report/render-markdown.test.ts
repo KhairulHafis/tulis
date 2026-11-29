@@ -53,6 +53,8 @@ function section(name: string, docs: number, share: number): CommonSection {
   return { name, docs, share };
 }
 
+const NOW = new Date("2026-11-29T14:03:11+01:00");
+
 function baseReport(
   overrides: Partial<HouseStyleReport> = {},
 ): HouseStyleReport {
@@ -61,6 +63,7 @@ function baseReport(
       branch: "main",
       ref: "refs/remotes/origin/main",
       commit: "0123456789abcdef0123456789abcdef01234567",
+      committedAt: "2026-11-26T14:03:11+01:00",
     },
     settings: {
       threshold: 0.8,
@@ -137,6 +140,7 @@ function fullReport(): HouseStyleReport {
       branch: "main",
       ref: "refs/remotes/origin/main",
       commit: "0123456789abcdef0123456789abcdef01234567",
+      committedAt: "2026-11-26T14:03:11+01:00",
     },
     settings: {
       threshold: 0.8,
@@ -192,11 +196,30 @@ function fullReport(): HouseStyleReport {
 }
 
 describe("renderReportMarkdown", () => {
+  it("says how old the prod snapshot is, from the given now", () => {
+    const line = (now: Date): string | undefined =>
+      renderReportMarkdown(baseReport(), { now })
+        .split("\n")
+        .find((l) => l.startsWith("Prod:"));
+    expect(line(new Date("2026-11-29T14:03:11+01:00"))).toBe(
+      "Prod: branch main, ref origin/main, commit 0123456, as of 26 Nov 2026 (3 days ago).",
+    );
+    expect(line(new Date("2026-11-26T14:30:00+01:00"))).toBe(
+      "Prod: branch main, ref origin/main, commit 0123456, as of 26 Nov 2026 (under an hour ago).",
+    );
+  });
+
+  it("defaults now to the current time", () => {
+    const text = renderReportMarkdown(baseReport());
+    expect(text).toMatch(/as of 26 Nov 2026 \(\d+(,\d+)? days ago\)\./);
+  });
+
   it("renders a full report", () => {
-    expect(renderReportMarkdown(fullReport())).toMatchInlineSnapshot(`
+    expect(renderReportMarkdown(fullReport(), { now: NOW }))
+      .toMatchInlineSnapshot(`
       "# House style report
 
-      Prod: branch main, ref origin/main, commit 0123456.
+      Prod: branch main, ref origin/main, commit 0123456, as of 26 Nov 2026 (3 days ago).
 
       Tulis learned 23 conventions from 1,200 docs.
 
@@ -309,10 +332,10 @@ describe("renderReportMarkdown", () => {
         frontmatterKey: undefined,
       },
     });
-    expect(renderReportMarkdown(report)).toMatchInlineSnapshot(`
+    expect(renderReportMarkdown(report, { now: NOW })).toMatchInlineSnapshot(`
       "# House style report
 
-      Prod: branch main, ref origin/main, commit 0123456.
+      Prod: branch main, ref origin/main, commit 0123456, as of 26 Nov 2026 (3 days ago).
 
       Tulis learned 1 convention from 1 doc. Tulis needs at least 5 docs to learn conventions and found 1. The report still lists what it found.
 
@@ -322,10 +345,11 @@ describe("renderReportMarkdown", () => {
   });
 
   it("renders an empty report with no optional sections", () => {
-    expect(renderReportMarkdown(baseReport())).toMatchInlineSnapshot(`
+    expect(renderReportMarkdown(baseReport(), { now: NOW }))
+      .toMatchInlineSnapshot(`
       "# House style report
 
-      Prod: branch main, ref origin/main, commit 0123456.
+      Prod: branch main, ref origin/main, commit 0123456, as of 26 Nov 2026 (3 days ago).
 
       Tulis learned 0 conventions from 0 docs.
 
@@ -347,10 +371,10 @@ describe("renderReportMarkdown", () => {
       },
       evidenceUnavailableDocs: 1,
     });
-    expect(renderReportMarkdown(report)).toMatchInlineSnapshot(`
+    expect(renderReportMarkdown(report, { now: NOW })).toMatchInlineSnapshot(`
       "# House style report
 
-      Prod: branch main, ref origin/main, commit 0123456.
+      Prod: branch main, ref origin/main, commit 0123456, as of 26 Nov 2026 (3 days ago).
 
       Tulis learned 0 conventions from 1 doc.
 
@@ -390,7 +414,7 @@ describe("renderReportMarkdown", () => {
         ],
       },
     });
-    const rows = renderReportMarkdown(report)
+    const rows = renderReportMarkdown(report, { now: NOW })
       .split("\n")
       .filter((line) => line.startsWith("| a"));
     expect(rows.map((r) => r.split(" | ")[2])).toEqual([
@@ -407,7 +431,7 @@ describe("renderReportMarkdown", () => {
       conventionCount: 1234567,
       totals: { ...baseReport().totals, analysedDocs: 1000 },
     });
-    expect(renderReportMarkdown(report)).toContain(
+    expect(renderReportMarkdown(report, { now: NOW })).toContain(
       "Tulis learned 1,234,567 conventions from 1,000 docs.",
     );
   });
@@ -429,7 +453,7 @@ describe("renderReportMarkdown", () => {
   });
 
   it("ends with one newline and has no trailing spaces", () => {
-    const text = renderReportMarkdown(fullReport());
+    const text = renderReportMarkdown(fullReport(), { now: NOW });
     expect(text.endsWith("\n")).toBe(true);
     expect(text.endsWith("\n\n")).toBe(false);
     expect(text).not.toMatch(/ \n/);

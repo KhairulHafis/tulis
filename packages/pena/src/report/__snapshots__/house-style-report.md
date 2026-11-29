@@ -1,6 +1,6 @@
 # House style report
 
-Prod: branch main, ref main, commit d339cac.
+Prod: branch main, ref main, commit d339cac, as of 1 Jan 2026 (3 days ago).
 
 Tulis learned 15 conventions from 12 docs.
 
