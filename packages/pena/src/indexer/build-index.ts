@@ -3,6 +3,8 @@ import { createCacheKey } from "../cache/cache-key.js";
 import { findCacheLocation } from "../cache/cache-location.js";
 import { writeManifest } from "../cache/manifests.js";
 import { openCache, type OpenCache } from "../cache/open-cache.js";
+import type { PruneResult } from "../cache/prune.js";
+import { readSavedIndex } from "../cache/saved-indexes.js";
 import type { TulisConfig } from "../config/config-types.js";
 import type { VariantGroup } from "../config/variants-types.js";
 import {
@@ -42,7 +44,11 @@ import type {
   StoredFrontmatter,
 } from "./doc-analysis.js";
 import { createDocAnalyser } from "./doc-analyser.js";
-import { listDocs, type DocFile, type DocListingWarning } from "./list-docs.js";
+import { chooseListing } from "./choose-listing.js";
+import { indexSettingsHash } from "./index-settings.js";
+import type { DocFile, DocListingWarning } from "./list-docs.js";
+import { parseSavedIndex } from "./saved-index.js";
+import { saveIndexAndState, type FinishedIndex } from "./save-index.js";
 
 export const MAX_INDEX_WARNINGS = 1000;
 
@@ -64,6 +70,13 @@ export interface BuildIndexOptions {
   readonly workers?: number;
   /** Milliseconds one doc may take. Default PREPARE_TIME_LIMIT_MS. */
   readonly timeLimitMs?: number;
+  /**
+   * "auto" (default) may answer from the saved index of the prod commit, or
+   * list only what changed since the last indexed commit. "full" always lists
+   * the whole tree and never takes the saved shortcut (per-blob entries are
+   * still reused, as an entry never goes stale).
+   */
+  readonly refresh?: "auto" | "full";
   readonly onProgress?: (progress: IndexProgress) => void;
 }
 
@@ -120,6 +133,9 @@ export interface IndexStats {
   readonly missing: number;
 }
 
+/** How the doc list was found: the saved index answered ("unchanged"), only the changes since the last indexed commit were listed ("incremental"), or the whole tree was ("full"). */
+export type IndexFreshness = "unchanged" | "incremental" | "full";
+
 export interface BuiltIndex {
   readonly prod: ProdRef;
   readonly cacheRebuilt: boolean;
@@ -130,6 +146,9 @@ export interface BuiltIndex {
   readonly stats: IndexStats;
   readonly warnings: readonly IndexWarning[];
   readonly moreWarnings: number;
+  readonly freshness: IndexFreshness;
+  /** What pruning deleted in this run; undefined when pruning did not run. */
+  readonly pruned: PruneResult | undefined;
 }
 
 /** What is kept of one blob after it is read, analysed or loaded from the cache. */
@@ -167,6 +186,14 @@ function checkWorkers(workers: number | undefined): number {
     );
   }
   return workers;
+}
+
+function checkRefresh(refresh: string | undefined): "auto" | "full" {
+  if (refresh === undefined) return "auto";
+  if (refresh !== "auto" && refresh !== "full") {
+    throw new Error('The refresh option must be "auto" or "full".');
+  }
+  return refresh;
 }
 
 function summarise(analysis: DocAnalysis): BlobSummary {
@@ -245,9 +272,12 @@ function uniqueBlobs(docs: readonly DocFile[]): BlobWork[] {
 }
 
 /**
- * Indexes the docs at the prod commit: reuses cached analyses, analyses new
- * blobs on worker threads, saves entries and the manifest, learns proper
- * nouns, settles heading case, decides doc types and adds up the counts.
+ * Indexes the docs at the prod commit. When the saved index of this commit
+ * matches the settings it is returned as is. Otherwise the doc list is built
+ * from the last indexed commit plus a tree diff, or from the whole tree. Then
+ * it reuses cached analyses, analyses new blobs on worker threads, saves
+ * entries, the manifest and the index, learns proper nouns, settles heading
+ * case, decides doc types, adds up the counts and prunes the cache when due.
  * Rejects with NoProdRefError, GitCommandError, CacheError or GlobError;
  * never for a single doc's problem. Throws Error for bad options.
  */
@@ -256,18 +286,57 @@ export async function buildIndex(
 ): Promise<BuiltIndex> {
   const { runner, config, groups } = options;
   const workerCount = checkWorkers(options.workers);
+  const refresh = checkRefresh(options.refresh);
   const prod = await resolveProdRef(runner, config.prodBranch);
-  const listing = await listDocs(runner, prod.commit, config);
-  const resolver = createDocTypeResolver(config);
   const cache: OpenCache = await openCache(
     await findCacheLocation(runner),
     createCacheKey(groups),
   );
+  const settingsHash = indexSettingsHash(config, options.productNames);
+
+  if (refresh !== "full") {
+    const saved = await readSavedIndex(cache, prod.commit, parseSavedIndex);
+    if (saved.kind === "found" && saved.value.settingsHash === settingsHash) {
+      const { value } = saved;
+      options.onProgress?.({
+        done: value.docs.length,
+        total: value.docs.length,
+      });
+      return {
+        prod,
+        cacheRebuilt: cache.rebuilt,
+        docs: value.docs,
+        properNouns: new Set(value.properNouns),
+        counts: value.counts,
+        stats: {
+          ...value.stats,
+          fromCache: value.stats.fromCache + value.stats.analysed,
+          analysed: 0,
+        },
+        warnings: value.warnings,
+        moreWarnings: value.moreWarnings,
+        freshness: "unchanged",
+        pruned: undefined,
+      };
+    }
+  }
+
+  const { listing, freshness } = await chooseListing({
+    runner,
+    cache,
+    config,
+    commit: prod.commit,
+    settingsHash,
+    refresh,
+  });
+  const resolver = createDocTypeResolver(config);
 
   const blobs = uniqueBlobs(listing.docs);
   const summaries = new Map<string, BlobSummary>();
   let fromCache = 0;
   let analysedBlobs = 0;
+  // An object, so the checker sees the change made inside processBlob.
+  const timeLimit = { hit: false };
   let done = 0;
   const total = listing.docs.length;
   options.onProgress?.({ done, total });
@@ -316,6 +385,7 @@ export async function buildIndex(
           // A time limit can be a busy machine, so the next run tries again.
           const timedOut =
             analysis.kind === "skipped" && analysis.reason === "time-limit";
+          if (timedOut) timeLimit.hit = true;
           if (mayStore && !timedOut) {
             await writeBlobEntry(cache, work.blobId, analysis);
             mayStore = false;
@@ -414,23 +484,41 @@ export async function buildIndex(
   for (const doc of listing.docs) files.set(doc.path, doc.blobId);
   await writeManifest(cache, { commit: prod.commit, files });
 
+  const stats: IndexStats = {
+    docs: listing.docs.length,
+    blobs: blobs.length,
+    fromCache,
+    analysed: analysedBlobs,
+    skipped,
+    nonEnglish,
+    tooLarge,
+    missing,
+  };
+  // After a time-limit skip nothing is saved, so the next run retries it.
+  const finished: FinishedIndex | undefined = timeLimit.hit
+    ? undefined
+    : {
+        settingsHash,
+        docs: indexed,
+        properNouns: [...properNouns].sort(),
+        counts,
+        stats,
+        warnings: warnings.warnings,
+        moreWarnings: warnings.more(),
+        listingWarnings: listing.warnings,
+      };
+  const pruned = await saveIndexAndState(cache, prod.commit, finished);
+
   return {
     prod,
     cacheRebuilt: cache.rebuilt,
     docs: indexed,
     properNouns,
     counts,
-    stats: {
-      docs: listing.docs.length,
-      blobs: blobs.length,
-      fromCache,
-      analysed: analysedBlobs,
-      skipped,
-      nonEnglish,
-      tooLarge,
-      missing,
-    },
+    stats,
     warnings: warnings.warnings,
     moreWarnings: warnings.more(),
+    freshness,
+    pruned,
   };
 }

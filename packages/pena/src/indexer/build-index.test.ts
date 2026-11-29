@@ -383,7 +383,8 @@ describe("the cache", () => {
         kind: "found",
         value: { syntax: "mdx", kind: "skipped" },
       });
-      const second = await buildIndex(options(runner));
+      // The saved-index shortcut would skip the entries this test is about.
+      const second = await buildIndex(options(runner, { refresh: "full" }));
       for (const index of [first, second]) {
         expect(index.docs.map((d) => [d.path, d.syntax, d.outcome])).toEqual([
           ["docs/a.mdx", "mdx", "skipped"],

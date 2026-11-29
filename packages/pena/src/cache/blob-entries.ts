@@ -1,5 +1,10 @@
 import { isObjectId } from "../git/ref-name.js";
-import { readCacheJson, writeCacheText, type CacheRead } from "./cache-file.js";
+import {
+  readCacheJson,
+  toJsonText,
+  writeCacheText,
+  type CacheRead,
+} from "./cache-file.js";
 import { CacheError } from "./cache-error.js";
 import { CACHE_PATH } from "./cache-location.js";
 import type { OpenCache } from "./open-cache.js";
@@ -14,11 +19,6 @@ function entryPath(blobId: string): readonly string[] {
   return [...CACHE_PATH, "blobs", blobId.slice(0, 2), `${blobId}.json`];
 }
 
-/** JSON.stringify gives undefined for a function, but its type says string. */
-function stringify(data: unknown): string | undefined {
-  return JSON.stringify(data);
-}
-
 /** Saves the results for one blob. Replaces an earlier entry. */
 export async function writeBlobEntry(
   cache: OpenCache,
@@ -26,15 +26,7 @@ export async function writeBlobEntry(
   data: unknown,
 ): Promise<void> {
   const path = entryPath(blobId);
-  let json: string | undefined;
-  try {
-    json = stringify(data);
-  } catch (error) {
-    throw new CacheError("unreadable", { cause: error });
-  }
-  if (json === undefined) {
-    throw new CacheError("unreadable");
-  }
+  const json = toJsonText(data);
   const text = `{"blob":${JSON.stringify(blobId)},"data":${json}}`;
   await writeCacheText(cache, path, text, MAX_ENTRY_BYTES);
 }

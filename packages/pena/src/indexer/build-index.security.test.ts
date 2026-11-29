@@ -75,6 +75,8 @@ function run(runner: GitRunner, extra: Partial<BuildIndexOptions> = {}) {
     config: CONFIG,
     groups: GROUPS,
     workers: 1,
+    // These tests are about per-blob entries, so skip the saved-index shortcut.
+    refresh: "full",
     ...extra,
   });
 }
