@@ -7,5 +7,9 @@
     "erasableSyntaxOnly": true
   },
   "include": ["**/*.ts"],
-  "exclude": ["dist"]
+  "exclude": ["dist"],
+  "references": [
+    { "path": "../packages/cli" },
+    { "path": "../packages/testkit" }
+  ]
 }

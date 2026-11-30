@@ -143,4 +143,183 @@ describe("runMeasurement", () => {
     expect(result.timing.minMs).toBeGreaterThanOrEqual(0);
     expect(result.timing.runs).toBe(2);
   });
+
+  it("calls hooks in order: setup, beforeEach before every run, teardown", async () => {
+    const events: string[] = [];
+    await runMeasurement(
+      measurement({
+        warmups: 1,
+        iterations: 2,
+        setup: () => {
+          events.push("setup");
+        },
+        beforeEach: () => {
+          events.push("before");
+        },
+        run: () => {
+          events.push("run");
+        },
+        teardown: () => {
+          events.push("teardown");
+        },
+      }),
+    );
+    expect(events).toEqual([
+      "setup",
+      "before",
+      "run",
+      "before",
+      "run",
+      "before",
+      "run",
+      "teardown",
+    ]);
+  });
+
+  it("awaits async hooks", async () => {
+    const events: string[] = [];
+    const slow = (name: string) => async (): Promise<void> => {
+      await new Promise<void>((resolve) => setTimeout(resolve, 5));
+      events.push(name);
+    };
+    await runMeasurement(
+      measurement({
+        setup: slow("setup"),
+        beforeEach: slow("before"),
+        teardown: slow("teardown"),
+        run: () => {
+          events.push("run");
+        },
+      }),
+    );
+    expect(events).toEqual(["setup", "before", "run", "teardown"]);
+  });
+
+  it("does not time the hooks", async () => {
+    let clock = 0;
+    const result = await runMeasurement(
+      measurement({
+        warmups: 1,
+        iterations: 2,
+        setup: () => {
+          clock += 1000;
+        },
+        beforeEach: () => {
+          clock += 500;
+        },
+        run: () => {
+          clock += 7;
+        },
+        teardown: () => {
+          clock += 1000;
+        },
+      }),
+      () => clock,
+      () => 1,
+    );
+    expect(result.timing).toEqual({
+      runs: 2,
+      minMs: 7,
+      medianMs: 7,
+      maxMs: 7,
+    });
+  });
+
+  it("runs teardown when a run throws, and the run's error rejects", async () => {
+    let tornDown = 0;
+    await expect(
+      runMeasurement(
+        measurement({
+          run: () => {
+            throw new Error("run failed");
+          },
+          teardown: () => {
+            tornDown++;
+          },
+        }),
+      ),
+    ).rejects.toThrow("run failed");
+    expect(tornDown).toBe(1);
+  });
+
+  it("rejects with the run's error when teardown also throws", async () => {
+    await expect(
+      runMeasurement(
+        measurement({
+          run: () => {
+            throw new Error("run failed");
+          },
+          teardown: () => {
+            throw new Error("teardown failed");
+          },
+        }),
+      ),
+    ).rejects.toThrow("run failed");
+  });
+
+  it("rejects with the teardown error when only teardown throws", async () => {
+    await expect(
+      runMeasurement(
+        measurement({
+          teardown: () => {
+            throw new Error("teardown failed");
+          },
+        }),
+      ),
+    ).rejects.toThrow("teardown failed");
+  });
+
+  it("runs teardown when beforeEach throws", async () => {
+    let tornDown = 0;
+    await expect(
+      runMeasurement(
+        measurement({
+          beforeEach: () => {
+            throw new Error("reset failed");
+          },
+          teardown: () => {
+            tornDown++;
+          },
+        }),
+      ),
+    ).rejects.toThrow("reset failed");
+    expect(tornDown).toBe(1);
+  });
+
+  it("does not run teardown or runs when setup throws", async () => {
+    let tornDown = 0;
+    let runs = 0;
+    await expect(
+      runMeasurement(
+        measurement({
+          setup: () => {
+            throw new Error("setup failed");
+          },
+          run: () => {
+            runs++;
+          },
+          teardown: () => {
+            tornDown++;
+          },
+        }),
+      ),
+    ).rejects.toThrow("setup failed");
+    expect(tornDown).toBe(0);
+    expect(runs).toBe(0);
+  });
+
+  it("does not run setup when the measurement is invalid", async () => {
+    let setups = 0;
+    await expect(
+      runMeasurement(
+        measurement({
+          iterations: 0,
+          setup: () => {
+            setups++;
+          },
+        }),
+      ),
+    ).rejects.toThrow(/iterations/);
+    expect(setups).toBe(0);
+  });
 });

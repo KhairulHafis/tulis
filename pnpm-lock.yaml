@@ -188,6 +188,12 @@ importers:
       '@eslint/js':
         specifier: 10.0.1
         version: 10.0.1(eslint@10.15.0)
+      '@tulis/cli':
+        specifier: workspace:*
+        version: link:packages/cli
+      '@tulis/testkit':
+        specifier: workspace:*
+        version: link:packages/testkit
       '@types/node':
         specifier: 22.20.5
         version: 22.20.5
