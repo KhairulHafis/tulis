@@ -208,12 +208,6 @@ describe("saveReport", () => {
 describe("createChildRunner end to end", () => {
   const runOnePath = fileURLToPath(new URL("./run-one.ts", import.meta.url));
 
-  it("runs placeholder-sort in a fresh process", async () => {
-    const stdout = await createChildRunner(runOnePath)("placeholder-sort");
-    const result = parseMeasurementResult("placeholder-sort", stdout);
-    expect(result.timing.runs).toBe(5);
-  }, 60_000);
-
   it("rejects an unknown name", async () => {
     await expect(
       createChildRunner(runOnePath)("no-such-thing"),

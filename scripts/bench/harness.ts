@@ -1,5 +1,5 @@
 export interface Measurement {
-  /** Lower-case id with hyphens, for example "placeholder-sort". */
+  /** Lower-case id with hyphens, for example "index-first-kubernetes". */
   readonly name: string;
   /** One plain sentence saying what is measured. */
   readonly description: string;
@@ -7,6 +7,12 @@ export interface Measurement {
   readonly warmups: number;
   /** Timed runs. 1 or more. */
   readonly iterations: number;
+  /** Untimed. Called once, before the first warmup. */
+  setup?(): void | Promise<void>;
+  /** Untimed. Called before every warmup and every timed run. */
+  beforeEach?(): void | Promise<void>;
+  /** Untimed. Called once at the end, always when `setup` succeeded, even when a run throws. */
+  teardown?(): void | Promise<void>;
   run(): void | Promise<void>;
 }
 
@@ -48,7 +54,7 @@ export function summariseTimings(samples: readonly number[]): TimingSummary {
 function validateMeasurement(measurement: Measurement): void {
   if (measurement.name.length > 100 || !NAME_PATTERN.test(measurement.name)) {
     throw new Error(
-      'name must be lower-case letters, digits and single hyphens, for example "placeholder-sort"',
+      'name must be lower-case letters, digits and single hyphens, for example "index-first-kubernetes"',
     );
   }
   if (!Number.isInteger(measurement.warmups) || measurement.warmups < 0) {
@@ -64,7 +70,7 @@ function defaultPeakMemoryBytes(): number {
   return process.resourceUsage().maxRSS * 1024;
 }
 
-/** Validates the measurement, runs warmups then timed iterations one after another (awaiting each), and returns the result. */
+/** Validates the measurement, runs setup, warmups, then timed iterations one after another (awaiting each), and returns the result. */
 export async function runMeasurement(
   measurement: Measurement,
   now: () => number = () => performance.now(),
@@ -72,16 +78,30 @@ export async function runMeasurement(
 ): Promise<MeasurementResult> {
   validateMeasurement(measurement);
 
-  for (let i = 0; i < measurement.warmups; i++) {
-    await measurement.run();
-  }
+  await measurement.setup?.();
 
   const samples: number[] = [];
-  for (let i = 0; i < measurement.iterations; i++) {
-    const start = now();
-    await measurement.run();
-    samples.push(now() - start);
+  try {
+    for (let i = 0; i < measurement.warmups; i++) {
+      await measurement.beforeEach?.();
+      await measurement.run();
+    }
+    for (let i = 0; i < measurement.iterations; i++) {
+      await measurement.beforeEach?.();
+      const start = now();
+      await measurement.run();
+      samples.push(now() - start);
+    }
+  } catch (error) {
+    // The run's error is the useful one: a teardown failure must not hide it.
+    try {
+      await measurement.teardown?.();
+    } catch {
+      // Ignored on purpose, see above.
+    }
+    throw error;
   }
+  await measurement.teardown?.();
 
   return {
     name: measurement.name,
