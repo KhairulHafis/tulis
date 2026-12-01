@@ -3,7 +3,7 @@ import { runExtractors } from "../extract/run-extractors.js";
 import { titleDecidingKeys } from "../headings/heading-case.js";
 import { headingUnits } from "../headings/heading-units.js";
 import {
-  countWordCase,
+  countWordCaseAndForms,
   MAX_PROPER_NOUN_KEY_LENGTH,
 } from "../headings/proper-nouns.js";
 import {
@@ -19,6 +19,7 @@ import {
   type StoredFrontmatter,
   type TitleHeading,
   type WordCaseEntry,
+  type WordFormEntry,
 } from "./doc-analysis.js";
 
 export interface AnalyseOptions {
@@ -62,13 +63,25 @@ function canBeLearned(keys: readonly string[]): boolean {
   );
 }
 
-function wordCaseEntries(doc: PreparedDoc): WordCaseEntry[] {
-  const entries: WordCaseEntry[] = [];
-  for (const [key, count] of countWordCase(doc)) {
-    entries.push([key, count.upper, count.lower]);
-  }
+function byKey(a: readonly [string, ...unknown[]], b: typeof a): number {
   // Plain string order (UTF-16 code units), never locale order.
-  return entries.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  return a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0;
+}
+
+function wordEntries(doc: PreparedDoc): {
+  readonly wordCase: WordCaseEntry[];
+  readonly wordForms: WordFormEntry[];
+} {
+  const { counts, forms } = countWordCaseAndForms(doc);
+  const wordCase: WordCaseEntry[] = [];
+  for (const [key, count] of counts) {
+    wordCase.push([key, count.upper, count.lower]);
+  }
+  const wordForms: WordFormEntry[] = [];
+  for (const [key, { form, count, marked, lower }] of forms) {
+    wordForms.push([key, form, count, marked, lower]);
+  }
+  return { wordCase: wordCase.sort(byKey), wordForms: wordForms.sort(byKey) };
 }
 
 /** Prepares one doc and keeps everything the indexer needs. Plain JSON data out. */
@@ -107,13 +120,15 @@ export function analyseDoc(
       titleHeadings.push({ observation: index, keys });
     }
   });
+  const { wordCase, wordForms } = wordEntries(doc);
   return {
     kind: "analysed",
     syntax: doc.syntax,
     frontmatter: storeFrontmatter(doc.frontmatter),
     observations,
     titleHeadings,
-    wordCase: wordCaseEntries(doc),
+    wordCase,
+    wordForms,
     problems,
   };
 }

@@ -7,6 +7,7 @@ import type { PruneResult } from "../cache/prune.js";
 import { readSavedIndex } from "../cache/saved-indexes.js";
 import type { TulisConfig } from "../config/config-types.js";
 import type { VariantGroup } from "../config/variants-types.js";
+import { mergePluralFolderTypes } from "../doc-types/merge-plural-folder-types.js";
 import {
   createDocTypeResolver,
   type DocType,
@@ -20,9 +21,11 @@ import {
 import type { GitRunner } from "../git/git-runner.js";
 import { resolveProdRef, type ProdRef } from "../git/prod-ref.js";
 import {
+  learnProperNounForms,
   learnProperNouns,
   sumWordCase,
   type WordCaseCount,
+  type WordForm,
 } from "../headings/proper-nouns.js";
 import type { FrontmatterData } from "../markdown/frontmatter-data.js";
 import type { MarkdownSyntax } from "../markdown/parse-markdown.js";
@@ -131,6 +134,13 @@ export interface IndexStats {
   readonly nonEnglish: number;
   readonly tooLarge: number;
   readonly missing: number;
+  /**
+   * Doc paths, other than too-large and missing ones, whose analysis was
+   * already counted (in `analysed` or `fromCache`) for an earlier path with the
+   * same content. So analysed + fromCache + tooLarge + missing + sameContent
+   * equals docs.
+   */
+  readonly sameContent: number;
 }
 
 /** How the doc list was found: the saved index answered ("unchanged"), only the changes since the last indexed commit were listed ("incremental"), or the whole tree was ("full"). */
@@ -142,6 +152,8 @@ export interface BuiltIndex {
   /** In path order. */
   readonly docs: readonly IndexedDoc[];
   readonly properNouns: ReadonlySet<string>;
+  /** Key to how it is written: every learned proper noun that has a recorded form, and keys used in a marked form (GitLab, SSH) like a proper noun. */
+  readonly properNounForms: ReadonlyMap<string, string>;
   readonly counts: IndexCounts;
   readonly stats: IndexStats;
   readonly warnings: readonly IndexWarning[];
@@ -307,6 +319,7 @@ export async function buildIndex(
         cacheRebuilt: cache.rebuilt,
         docs: value.docs,
         properNouns: new Set(value.properNouns),
+        properNounForms: value.properNounForms,
         counts: value.counts,
         stats: {
           ...value.stats,
@@ -418,7 +431,19 @@ export async function buildIndex(
       if (summary?.kind === "analysed") yield summary.wordCase;
     }
   }
-  const properNouns = learnProperNouns(sumWordCase(wordCases()));
+  const wordTotals = sumWordCase(wordCases());
+  const properNouns = learnProperNouns(wordTotals);
+  function* wordForms(): Generator<ReadonlyMap<string, WordForm>> {
+    for (const doc of listing.docs) {
+      const summary = summaries.get(summaryKey(doc.blobId, doc.syntax));
+      if (summary?.kind === "analysed") yield summary.wordForms;
+    }
+  }
+  const properNounForms = learnProperNounForms(
+    wordForms(),
+    properNouns,
+    wordTotals,
+  );
 
   const warnings = createWarningList(MAX_INDEX_WARNINGS);
   for (const warning of listing.warnings) warnings.add(warning);
@@ -428,6 +453,21 @@ export async function buildIndex(
   let nonEnglish = 0;
   let tooLarge = 0;
   let missing = 0;
+  let sameContent = 0;
+  // Blobs whose analysis already counted once, in analysed or fromCache.
+  const countedBlobs = new Set<string>();
+  // Doc types are decided per doc, then plural folder types are merged repo-wide.
+  const resolvedTypes: DocType[] = [];
+  for (const doc of listing.docs) {
+    const summary = summaries.get(summaryKey(doc.blobId, doc.syntax));
+    if (summary?.kind === "analysed") {
+      resolvedTypes.push(
+        resolver.resolve(doc.path, frontmatterData(summary.frontmatter)),
+      );
+    }
+  }
+  const mergedTypes = mergePluralFolderTypes(resolvedTypes);
+  let nextType = 0;
   function* countedDocs(): Generator<CountedDoc> {
     for (const doc of listing.docs) {
       const summary = summaries.get(summaryKey(doc.blobId, doc.syntax));
@@ -436,10 +476,11 @@ export async function buildIndex(
         throw new Error("A listed blob has no result.");
       }
       if (summary.kind === "analysed") {
-        const docType = resolver.resolve(
-          doc.path,
-          frontmatterData(summary.frontmatter),
-        );
+        const docType = mergedTypes[nextType];
+        nextType += 1;
+        if (docType === undefined) throw new Error("A doc has no type.");
+        if (countedBlobs.has(doc.blobId)) sameContent += 1;
+        else countedBlobs.add(doc.blobId);
         indexed.push({ ...base, outcome: "analysed", docType });
         yield { docType, counts: settleCounts(summary, properNouns) };
         for (const problem of summary.problems) {
@@ -454,6 +495,8 @@ export async function buildIndex(
       } else if (summary.kind === "skipped") {
         indexed.push({ ...base, outcome: "skipped", docType: undefined });
         skipped += 1;
+        if (countedBlobs.has(doc.blobId)) sameContent += 1;
+        else countedBlobs.add(doc.blobId);
         const analysis = summary.analysis;
         if (analysis.reason === "non-english") {
           nonEnglish += 1;
@@ -493,6 +536,7 @@ export async function buildIndex(
     nonEnglish,
     tooLarge,
     missing,
+    sameContent,
   };
   // After a time-limit skip nothing is saved, so the next run retries it.
   const finished: FinishedIndex | undefined = timeLimit.hit
@@ -501,6 +545,7 @@ export async function buildIndex(
         settingsHash,
         docs: indexed,
         properNouns: [...properNouns].sort(),
+        properNounForms,
         counts,
         stats,
         warnings: warnings.warnings,
@@ -514,6 +559,7 @@ export async function buildIndex(
     cacheRebuilt: cache.rebuilt,
     docs: indexed,
     properNouns,
+    properNounForms,
     counts,
     stats,
     warnings: warnings.warnings,

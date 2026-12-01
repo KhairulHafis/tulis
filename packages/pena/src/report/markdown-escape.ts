@@ -11,7 +11,7 @@ const ELLIPSIS = String.fromCodePoint(0x2026);
  * Characters that can change Markdown anywhere in a line. Others (such as
  * `.`, `/`, `:` and `'`) stay plain so the raw text stays easy to read.
  */
-const ALWAYS_ESCAPED = "\\`*_[]()<>&|!#~";
+const ALWAYS_ESCAPED = "\\`*[]()<>&|!#~";
 /** Characters that start a list item or setext underline at the start of text. */
 const START_ESCAPED = "-+=";
 /** Characters encodeURIComponent leaves alone that a link destination must not hold. */
@@ -75,10 +75,10 @@ function breakAutolinks(text: string): string {
 }
 
 /**
- * Makes untrusted text safe to put in a Markdown paragraph, heading, list
- * item or table cell: it can't become a link, HTML, an image or a table break.
+ * Cuts the text at 200 code points and replaces control characters, bidi
+ * controls, the BOM and lone surrogates, so it is one safe line.
  */
-export function escapeMarkdownText(text: string): string {
+function cleanText(text: string): string {
   let clean = "";
   let count = 0;
   for (const char of text) {
@@ -96,11 +96,41 @@ export function escapeMarkdownText(text: string): string {
       clean += char;
     }
   }
-  return escapeSyntax(breakAutolinks(clean));
+  return clean;
+}
+
+/**
+ * Makes untrusted text safe to put in a Markdown paragraph, heading, list
+ * item or table cell: it can't become a link, HTML, an image or a table break.
+ */
+export function escapeMarkdownText(text: string): string {
+  return escapeSyntax(breakAutolinks(cleanText(text)));
 }
 
 function isDigit(char: string): boolean {
   return char >= "0" && char <= "9";
+}
+
+const LETTER_OR_DIGIT = /^[\p{L}\p{N}]$/u;
+
+/**
+ * An underscore between two letters or digits can neither open nor close
+ * emphasis (CommonMark: it is both left- and right-flanking, and the
+ * characters around it are not punctuation), so it can stay plain. Any other
+ * underscore, including each one in a run, is escaped.
+ */
+function isIntrawordUnderscore(
+  chars: readonly string[],
+  index: number,
+): boolean {
+  const before = chars[index - 1];
+  const after = chars[index + 1];
+  return (
+    before !== undefined &&
+    after !== undefined &&
+    LETTER_OR_DIGIT.test(before) &&
+    LETTER_OR_DIGIT.test(after)
+  );
 }
 
 /**
@@ -109,17 +139,18 @@ function isDigit(char: string): boolean {
  * list; those starts are escaped too.
  */
 function escapeSyntax(text: string): string {
+  const chars = Array.from(text);
   let digitsEnd = 0;
-  while (digitsEnd < text.length && isDigit(text.charAt(digitsEnd))) {
+  while (digitsEnd < chars.length && isDigit(chars[digitsEnd] ?? "")) {
     digitsEnd += 1;
   }
-  const marker = text.charAt(digitsEnd);
+  const marker = chars[digitsEnd] ?? "";
   const startsOrderedItem = digitsEnd > 0 && (marker === "." || marker === ")");
   let out = "";
-  for (let i = 0; i < text.length; i += 1) {
-    const char = text.charAt(i);
+  for (const [i, char] of chars.entries()) {
     const escape =
       ALWAYS_ESCAPED.includes(char) ||
+      (char === "_" && !isIntrawordUnderscore(chars, i)) ||
       (i === 0 && START_ESCAPED.includes(char)) ||
       (startsOrderedItem && i === digitsEnd);
     out += escape ? "\\" + char : char;
@@ -163,4 +194,15 @@ export function codeSpan(text: string): string {
       ? " "
       : "";
   return `${fence}${pad}${text}${pad}${fence}`;
+}
+
+/**
+ * A code span for text from the repo: cleaned like escaped text. In a table
+ * cell (`inTable`, the default) each `|` is escaped so it can't split the
+ * cell; in a list item it is left alone. Backticks in the text are safe (the
+ * fence is longer than any run inside).
+ */
+export function safeCodeSpan(text: string, inTable = true): string {
+  const clean = cleanText(text);
+  return codeSpan(inTable ? clean.replaceAll("|", "\\|") : clean);
 }

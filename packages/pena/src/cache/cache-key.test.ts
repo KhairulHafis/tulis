@@ -103,7 +103,7 @@ describe("createCacheKey", () => {
       variantsHash: hashVariantGroups(groups),
     });
     expect(CACHE_FORMAT_VERSION).toBe(1);
-    expect(ANALYSIS_VERSION).toBe(1);
+    expect(ANALYSIS_VERSION).toBe(2);
   });
 });
 
@@ -116,7 +116,9 @@ describe("isSameCacheKey", () => {
 
   it("is false when any part differs", () => {
     expect(isSameCacheKey(key, { ...key, formatVersion: 2 })).toBe(false);
-    expect(isSameCacheKey(key, { ...key, analysisVersion: 2 })).toBe(false);
+    expect(
+      isSameCacheKey(key, { ...key, analysisVersion: ANALYSIS_VERSION + 1 }),
+    ).toBe(false);
     expect(isSameCacheKey(key, { ...key, variantsHash: "0".repeat(64) })).toBe(
       false,
     );

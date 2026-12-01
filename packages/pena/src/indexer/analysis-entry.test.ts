@@ -57,6 +57,7 @@ function analysed(): AnalysedDoc {
       ["docker", 3, 1],
       ["tulis", 0, 7],
     ],
+    wordForms: [["docker", "Docker", 3, 0, 0]],
     problems: [{ extractorId: "term.synonym", kind: "bad-finding", count: 2 }],
   };
 }
@@ -140,6 +141,7 @@ describe("round trip", () => {
       "syntax",
       "titleHeadings",
       "wordCase",
+      "wordForms",
     ]);
     expect(Object.keys(result.observations[0] ?? {}).sort()).toEqual([
       "dimension",
@@ -611,6 +613,91 @@ describe("refuses", () => {
     });
     it("with two items in an entry", () => {
       expect(parseEdited((j) => (j["wordCase"] = [["a", 1]]))).toBeUndefined();
+    });
+  });
+
+  describe("word forms", () => {
+    const withForms = (j: Json, forms: unknown): void => {
+      j["wordForms"] = forms;
+    };
+    const refused = (forms: unknown): void => {
+      expect(
+        parseEdited((j) => {
+          withForms(j, forms);
+        }),
+      ).toBeUndefined();
+    };
+    it("accepts valid forms, marked and capitalised", () => {
+      expect(
+        parseEdited((j) => {
+          withForms(j, [
+            ["docker", "Docker", 3, 0, 0],
+            ["gitlab", "GitLab", 4, 5, 9],
+            ["self-managed", "Self-Managed", 3, 0, 0],
+            ["ssh", "SSH", 2, 2, 0],
+          ]);
+        }),
+      ).toBeDefined();
+    });
+    it("with a missing field", () => {
+      expect(
+        parseEdited((j) => {
+          delete j["wordForms"];
+        }),
+      ).toBeUndefined();
+    });
+    it("with a form of the wrong type", () => {
+      refused([["docker", 5, 3, 0, 0]]);
+    });
+    it("with a form that is too long", () => {
+      const long = "D" + "o".repeat(100);
+      refused([[long.toLowerCase(), long, 3, 0, 0]]);
+    });
+    it("with an empty form or key", () => {
+      refused([["docker", "", 3, 0, 0]]);
+      refused([["", "", 3, 0, 0]]);
+    });
+    it("with a form that does not match its key", () => {
+      refused([["docker", "Podman", 3, 0, 0]]);
+    });
+    it("with a zero, fractional or negative count", () => {
+      for (const count of [0, 0.5, -1, "1"]) {
+        refused([["docker", "Docker", count, 0, 0]]);
+      }
+    });
+    it("with a bad marked count", () => {
+      for (const marked of [-1, 0.5, "1", null]) {
+        refused([["docker", "Docker", 3, marked, 0]]);
+      }
+    });
+    it("with a marked form used more often than the marked count", () => {
+      refused([["gitlab", "GitLab", 4, 3, 0]]);
+    });
+    it("with a bad lower-case count", () => {
+      for (const lower of [-1, 0.5, "1", null]) {
+        refused([["gitlab", "GitLab", 4, 4, lower]]);
+      }
+    });
+    it("with unsorted or repeated keys", () => {
+      refused([
+        ["gitlab", "GitLab", 4, 4, 0],
+        ["docker", "Docker", 3, 0, 0],
+      ]);
+      refused([
+        ["docker", "Docker", 3, 0, 0],
+        ["docker", "Docker", 3, 0, 0],
+      ]);
+    });
+    it("with a control character in the form", () => {
+      refused([["docker", "Docker\n", 3, 0, 0]]);
+      // The key matches the form, so only the control character check refuses it.
+      refused([["docker\n", "Docker\n", 3, 0, 0]]);
+    });
+    it("with a bad entry shape", () => {
+      refused([["docker", "Docker", 3, 0]]);
+      refused([["docker", "Docker", 3, 0, 0, 1]]);
+      refused([{}]);
+      refused({});
     });
   });
 

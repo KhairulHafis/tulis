@@ -153,6 +153,7 @@ describe("the end-to-end fixture", () => {
       nonEnglish: 0,
       tooLarge: 0,
       missing: 0,
+      sameContent: 1,
     });
     expect(index.warnings).toEqual([
       {

@@ -3,7 +3,11 @@
  * values and common sections. These are a first draft the CEO reviews.
  * Lookups use Map and switch, never a plain object indexed by report text.
  */
-import { codeSpan, escapeMarkdownText } from "./markdown-escape.js";
+import {
+  codeSpan,
+  escapeMarkdownText,
+  safeCodeSpan,
+} from "./markdown-escape.js";
 
 export type ReportCategory =
   | "terminology"
@@ -92,7 +96,7 @@ const LANG_NAME_PREFIX = "code.lang-name.";
 const TERM_PREFIX = "term.";
 
 /** Upper-cases the first code point and leaves the rest as written. */
-function upperFirst(text: string): string {
+export function upperFirst(text: string): string {
   const first = String.fromCodePoint(text.codePointAt(0) ?? 0x20);
   return text.length === 0
     ? text
@@ -105,7 +109,7 @@ export function dimensionLabel(dimension: string): string {
   if (known !== undefined) return known;
   if (dimension.startsWith(LANG_NAME_PREFIX)) {
     const group = dimension.slice(LANG_NAME_PREFIX.length);
-    return `Language name for ${escapeMarkdownText(group)}`;
+    return `Language name for ${safeCodeSpan(group)}`;
   }
   if (dimension.startsWith(TERM_PREFIX)) {
     let group = dimension.slice(TERM_PREFIX.length);
@@ -246,25 +250,47 @@ const VALUE_LABELS = new Map<string, ReadonlyMap<string, string>>([
   ],
 ]);
 
-/** Markdown-ready (already escaped, or a code span) display of a value. */
-export function valueLabel(dimension: string, value: string): string {
+/** The label start for the note syntaxes that show the repo's own marker. */
+const SPELLING_LABELS = new Map<string, string>([
+  ["github-alert", "GitHub alert"],
+  ["hugo-shortcode", "Hugo shortcode"],
+  ["directive", "Directive"],
+]);
+
+/**
+ * Markdown-ready (already escaped, or a code span) display of a value.
+ * `spelling` is the marker as the repo writes it, for note syntaxes.
+ */
+export function valueLabel(
+  dimension: string,
+  value: string,
+  spelling?: string,
+): string {
+  if (dimension.startsWith(LANG_NAME_PREFIX)) return safeCodeSpan(value);
+  if (dimension === "admonition.syntax" && spelling !== undefined) {
+    const prefix = SPELLING_LABELS.get(value);
+    if (prefix !== undefined) return `${prefix} (${safeCodeSpan(spelling)})`;
+  }
   const known = VALUE_LABELS.get(dimension)?.get(value);
   return known ?? escapeMarkdownText(value);
 }
 
-const SECTION_LABELS = new Map<string, string>([
-  ["whatsnext", "What's next"],
-  ["prerequisites", "Prerequisites"],
-  ["seealso", "See also"],
-  ["synopsis", "Synopsis"],
-  ["options", "Options"],
-  ["cleanup", "Clean up"],
-  ["objectives", "Objectives"],
-  ["beforeyoubegin", "Before you begin"],
-]);
+const HEADING_PLACEHOLDER_START = '{{% heading "';
+const HEADING_PLACEHOLDER_END = '" %}}';
 
-/** Markdown-ready display of a common section name. */
-export function sectionLabel(name: string): string {
-  const trimmed = name.trim();
-  return escapeMarkdownText(SECTION_LABELS.get(trimmed) ?? upperFirst(trimmed));
+/** True for the name of an unknown Hugo heading key: `{{% heading "key" %}}`. */
+export function isHeadingPlaceholder(name: string): boolean {
+  return (
+    name.length >=
+      HEADING_PLACEHOLDER_START.length + HEADING_PLACEHOLDER_END.length &&
+    name.startsWith(HEADING_PLACEHOLDER_START) &&
+    name.endsWith(HEADING_PLACEHOLDER_END)
+  );
+}
+
+/** Markdown-ready display of a common section's display name. */
+export function sectionLabel(displayName: string): string {
+  return isHeadingPlaceholder(displayName)
+    ? safeCodeSpan(displayName, false)
+    : escapeMarkdownText(displayName);
 }

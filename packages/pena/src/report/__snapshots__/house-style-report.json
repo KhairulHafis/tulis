@@ -32,6 +32,7 @@
         "status": "convention",
         "winner": "title-case-colon",
         "totalObservations": 7,
+        "docs": 7,
         "values": [
           {
             "value": "title-case-colon",
@@ -44,6 +45,10 @@
                 "line": 5
               },
               {
+                "file": "tutorials/first.md",
+                "line": 5
+              },
+              {
                 "file": "guides/configure.md",
                 "line": 5
               },
@@ -53,10 +58,6 @@
               },
               {
                 "file": "guides/monitor.md",
-                "line": 5
-              },
-              {
-                "file": "guides/remove.md",
                 "line": 5
               }
             ]
@@ -70,6 +71,7 @@
         "status": "convention",
         "winner": "blockquote-label",
         "totalObservations": 7,
+        "docs": 7,
         "values": [
           {
             "value": "blockquote-label",
@@ -82,6 +84,10 @@
                 "line": 5
               },
               {
+                "file": "tutorials/first.md",
+                "line": 5
+              },
+              {
                 "file": "guides/configure.md",
                 "line": 5
               },
@@ -91,10 +97,6 @@
               },
               {
                 "file": "guides/monitor.md",
-                "line": 5
-              },
-              {
-                "file": "guides/remove.md",
                 "line": 5
               }
             ]
@@ -108,6 +110,7 @@
         "status": "convention",
         "winner": "backticks",
         "totalObservations": 12,
+        "docs": 12,
         "values": [
           {
             "value": "backticks",
@@ -120,20 +123,20 @@
                 "line": 12
               },
               {
+                "file": "reference/api.md",
+                "line": 8
+              },
+              {
+                "file": "tutorials/first.md",
+                "line": 12
+              },
+              {
                 "file": "guides/configure.md",
                 "line": 12
               },
               {
-                "file": "guides/install.md",
-                "line": 12
-              },
-              {
-                "file": "guides/monitor.md",
-                "line": 12
-              },
-              {
-                "file": "guides/remove.md",
-                "line": 12
+                "file": "reference/cli.md",
+                "line": 8
               }
             ]
           }
@@ -146,6 +149,7 @@
         "status": "convention",
         "winner": "bash",
         "totalObservations": 7,
+        "docs": 7,
         "values": [
           {
             "value": "bash",
@@ -158,6 +162,10 @@
                 "line": 12
               },
               {
+                "file": "tutorials/first.md",
+                "line": 12
+              },
+              {
                 "file": "guides/configure.md",
                 "line": 12
               },
@@ -167,10 +175,6 @@
               },
               {
                 "file": "guides/monitor.md",
-                "line": 12
-              },
-              {
-                "file": "guides/remove.md",
                 "line": 12
               }
             ]
@@ -184,6 +188,7 @@
         "status": "convention",
         "winner": "present",
         "totalObservations": 12,
+        "docs": 12,
         "values": [
           {
             "value": "present",
@@ -196,20 +201,20 @@
                 "line": 12
               },
               {
+                "file": "reference/api.md",
+                "line": 8
+              },
+              {
+                "file": "tutorials/first.md",
+                "line": 12
+              },
+              {
                 "file": "guides/configure.md",
                 "line": 12
               },
               {
-                "file": "guides/install.md",
-                "line": 12
-              },
-              {
-                "file": "guides/monitor.md",
-                "line": 12
-              },
-              {
-                "file": "guides/remove.md",
-                "line": 12
+                "file": "reference/cli.md",
+                "line": 8
               }
             ]
           }
@@ -222,6 +227,7 @@
         "status": "convention",
         "winner": "none",
         "totalObservations": 7,
+        "docs": 7,
         "values": [
           {
             "value": "none",
@@ -234,6 +240,10 @@
                 "line": 12
               },
               {
+                "file": "tutorials/first.md",
+                "line": 12
+              },
+              {
                 "file": "guides/configure.md",
                 "line": 12
               },
@@ -243,10 +253,6 @@
               },
               {
                 "file": "guides/monitor.md",
-                "line": 12
-              },
-              {
-                "file": "guides/remove.md",
                 "line": 12
               }
             ]
@@ -260,6 +266,7 @@
         "status": "no-clear-convention",
         "winner": null,
         "totalObservations": 12,
+        "docs": 12,
         "values": [
           {
             "value": "sentence",
@@ -272,6 +279,10 @@
                 "line": 1
               },
               {
+                "file": "tutorials/first.md",
+                "line": 1
+              },
+              {
                 "file": "guides/configure.md",
                 "line": 1
               },
@@ -281,10 +292,6 @@
               },
               {
                 "file": "guides/monitor.md",
-                "line": 1
-              },
-              {
-                "file": "guides/remove.md",
                 "line": 1
               }
             ]
@@ -326,6 +333,7 @@
         "status": "convention",
         "winner": "sentence",
         "totalObservations": 7,
+        "docs": 7,
         "values": [
           {
             "value": "sentence",
@@ -338,6 +346,10 @@
                 "line": 3
               },
               {
+                "file": "tutorials/first.md",
+                "line": 3
+              },
+              {
                 "file": "guides/configure.md",
                 "line": 3
               },
@@ -347,10 +359,6 @@
               },
               {
                 "file": "guides/monitor.md",
-                "line": 3
-              },
-              {
-                "file": "guides/remove.md",
                 "line": 3
               }
             ]
@@ -364,6 +372,7 @@
         "status": "convention",
         "winner": "none",
         "totalObservations": 31,
+        "docs": 12,
         "values": [
           {
             "value": "none",
@@ -376,19 +385,19 @@
                 "line": 1
               },
               {
+                "file": "reference/api.md",
+                "line": 1
+              },
+              {
+                "file": "tutorials/first.md",
+                "line": 1
+              },
+              {
                 "file": "guides/configure.md",
                 "line": 1
               },
               {
-                "file": "guides/install.md",
-                "line": 1
-              },
-              {
-                "file": "guides/monitor.md",
-                "line": 1
-              },
-              {
-                "file": "guides/remove.md",
+                "file": "reference/cli.md",
                 "line": 1
               }
             ]
@@ -402,6 +411,7 @@
         "status": "too-few-docs",
         "winner": null,
         "totalObservations": 3,
+        "docs": 3,
         "values": [
           {
             "value": "end",
@@ -419,6 +429,7 @@
         "status": "convention",
         "winner": "heading",
         "totalObservations": 7,
+        "docs": 7,
         "values": [
           {
             "value": "heading",
@@ -431,6 +442,10 @@
                 "line": 7
               },
               {
+                "file": "tutorials/first.md",
+                "line": 7
+              },
+              {
                 "file": "guides/configure.md",
                 "line": 7
               },
@@ -440,10 +455,6 @@
               },
               {
                 "file": "guides/monitor.md",
-                "line": 7
-              },
-              {
-                "file": "guides/remove.md",
                 "line": 7
               }
             ]
@@ -457,6 +468,7 @@
         "status": "convention",
         "winner": "sequential",
         "totalObservations": 7,
+        "docs": 7,
         "values": [
           {
             "value": "sequential",
@@ -469,6 +481,10 @@
                 "line": 9
               },
               {
+                "file": "tutorials/first.md",
+                "line": 9
+              },
+              {
                 "file": "guides/configure.md",
                 "line": 9
               },
@@ -478,10 +494,6 @@
               },
               {
                 "file": "guides/monitor.md",
-                "line": 9
-              },
-              {
-                "file": "guides/remove.md",
                 "line": 9
               }
             ]
@@ -495,6 +507,7 @@
         "status": "convention",
         "winner": "period",
         "totalObservations": 14,
+        "docs": 7,
         "values": [
           {
             "value": "period",
@@ -507,6 +520,10 @@
                 "line": 9
               },
               {
+                "file": "tutorials/first.md",
+                "line": 9
+              },
+              {
                 "file": "guides/configure.md",
                 "line": 9
               },
@@ -516,10 +533,6 @@
               },
               {
                 "file": "guides/monitor.md",
-                "line": 9
-              },
-              {
-                "file": "guides/remove.md",
                 "line": 9
               }
             ]
@@ -533,6 +546,7 @@
         "status": "convention",
         "winner": "imperative",
         "totalObservations": 14,
+        "docs": 7,
         "values": [
           {
             "value": "imperative",
@@ -545,6 +559,10 @@
                 "line": 9
               },
               {
+                "file": "tutorials/first.md",
+                "line": 9
+              },
+              {
                 "file": "guides/configure.md",
                 "line": 9
               },
@@ -554,10 +572,6 @@
               },
               {
                 "file": "guides/monitor.md",
-                "line": 9
-              },
-              {
-                "file": "guides/remove.md",
                 "line": 9
               }
             ]
@@ -571,6 +585,7 @@
         "status": "convention",
         "winner": "none",
         "totalObservations": 12,
+        "docs": 12,
         "values": [
           {
             "value": "none",
@@ -583,19 +598,19 @@
                 "line": 3
               },
               {
+                "file": "reference/api.md",
+                "line": 3
+              },
+              {
+                "file": "tutorials/first.md",
+                "line": 3
+              },
+              {
                 "file": "guides/configure.md",
                 "line": 3
               },
               {
-                "file": "guides/install.md",
-                "line": 3
-              },
-              {
-                "file": "guides/monitor.md",
-                "line": 3
-              },
-              {
-                "file": "guides/remove.md",
+                "file": "reference/cli.md",
                 "line": 3
               }
             ]
@@ -609,6 +624,7 @@
         "status": "convention",
         "winner": "no",
         "totalObservations": 12,
+        "docs": 12,
         "values": [
           {
             "value": "no",
@@ -621,19 +637,19 @@
                 "line": 3
               },
               {
+                "file": "reference/api.md",
+                "line": 3
+              },
+              {
+                "file": "tutorials/first.md",
+                "line": 3
+              },
+              {
                 "file": "guides/configure.md",
                 "line": 3
               },
               {
-                "file": "guides/install.md",
-                "line": 3
-              },
-              {
-                "file": "guides/monitor.md",
-                "line": 3
-              },
-              {
-                "file": "guides/remove.md",
+                "file": "reference/cli.md",
                 "line": 3
               }
             ]
@@ -647,6 +663,7 @@
         "status": "no-clear-convention",
         "winner": null,
         "totalObservations": 12,
+        "docs": 12,
         "values": [
           {
             "value": "log in",
@@ -659,19 +676,19 @@
                 "line": 16
               },
               {
+                "file": "reference/limits.md",
+                "line": 12
+              },
+              {
+                "file": "tutorials/first.md",
+                "line": 16
+              },
+              {
                 "file": "guides/install.md",
                 "line": 16
               },
               {
                 "file": "guides/monitor.md",
-                "line": 16
-              },
-              {
-                "file": "guides/remove.md",
-                "line": 16
-              },
-              {
-                "file": "guides/upgrade.md",
                 "line": 16
               }
             ]
@@ -713,6 +730,7 @@
         "status": "convention",
         "winner": "bold",
         "totalObservations": 7,
+        "docs": 7,
         "values": [
           {
             "value": "bold",
@@ -722,6 +740,10 @@
             "evidence": [
               {
                 "file": "guides/backup.md",
+                "line": 10
+              },
+              {
+                "file": "tutorials/first.md",
                 "line": 10
               },
               {
@@ -735,10 +757,6 @@
               {
                 "file": "guides/monitor.md",
                 "line": 10
-              },
-              {
-                "file": "guides/remove.md",
-                "line": 10
               }
             ]
           }
@@ -750,16 +768,19 @@
     "commonSections": [
       {
         "name": "before you begin",
+        "displayName": "Before you begin",
         "docs": 7,
         "share": 0.5833
       },
       {
         "name": "steps",
+        "displayName": "Steps",
         "docs": 7,
         "share": 0.5833
       },
       {
         "name": "options",
+        "displayName": "Options",
         "docs": 5,
         "share": 0.4167
       }
@@ -781,6 +802,7 @@
           "status": "convention",
           "winner": "sentence",
           "totalObservations": 6,
+          "docs": 6,
           "values": [
             {
               "value": "sentence",
@@ -819,6 +841,7 @@
           "status": "convention",
           "winner": "log in",
           "totalObservations": 6,
+          "docs": 6,
           "values": [
             {
               "value": "log in",
@@ -863,11 +886,13 @@
       "commonSections": [
         {
           "name": "before you begin",
+          "displayName": "Before you begin",
           "docs": 6,
           "share": 1
         },
         {
           "name": "steps",
+          "displayName": "Steps",
           "docs": 6,
           "share": 1
         }
@@ -888,6 +913,7 @@
           "status": "convention",
           "winner": "title",
           "totalObservations": 5,
+          "docs": 5,
           "values": [
             {
               "value": "title",
@@ -925,6 +951,7 @@
       "commonSections": [
         {
           "name": "options",
+          "displayName": "Options",
           "docs": 5,
           "share": 1
         }

@@ -1,3 +1,4 @@
+import { HUGO_HEADING_LABELS } from "./hugo-heading-labels.js";
 import type { Token } from "../language/tokens.js";
 import type { PreparedBlock } from "../prepare/prepare-doc.js";
 
@@ -16,6 +17,10 @@ function blockTokens(block: PreparedBlock): Token[] {
 function headingTagArgument(token: Token, source: string): string | undefined {
   const { start, end } = token.source;
   if (end - start > MAX_TAG_LENGTH) {
+    return undefined;
+  }
+  // A backslash before `{{` makes it written text, not a shortcode.
+  if (source[start - 1] === "\\") {
     return undefined;
   }
   const match = HEADING_TAG.exec(source.slice(start, end));
@@ -38,11 +43,20 @@ export function sectionName(
 ): string | undefined {
   const tokens = blockTokens(block);
   const only = tokens.length === 1 ? tokens[0] : undefined;
-  let name: string | undefined;
+  let name: string;
+  let isShortcodeName = false;
   if (only?.placeholder === "SHORTCODE") {
-    name = headingTagArgument(only, source);
-  }
-  if (name === undefined) {
+    const key = headingTagArgument(only, source);
+    if (key !== undefined) {
+      name = HUGO_HEADING_LABELS.get(key) ?? `{{% heading "${key}" %}}`;
+      isShortcodeName = true;
+    } else {
+      return undefined;
+    }
+  } else {
+    if (tokens.some((token) => token.kind === "placeholder")) {
+      return undefined;
+    }
     const hasWord = tokens.some(
       (token) => token.kind === "word" || token.kind === "number",
     );
@@ -53,6 +67,11 @@ export function sectionName(
   }
   const result = normalise(name);
   if (result === "" || result.length > MAX_NAME_LENGTH) {
+    return undefined;
+  }
+  // `{{` is the start of the unknown-key value, so a written heading must not
+  // produce it (an escaped or unclosed `{{` is not masked as a shortcode).
+  if (!isShortcodeName && result.startsWith("{{")) {
     return undefined;
   }
   return result;

@@ -9,7 +9,9 @@ import {
 import type { ExtractionProblem } from "../extract/run-extractors.js";
 import {
   MAX_DOC_WORD_KEYS,
+  isMarkedForm,
   MAX_PROPER_NOUN_KEY_LENGTH,
+  properNounKey,
 } from "../headings/proper-nouns.js";
 import {
   MAX_FRONTMATTER_FIELDS,
@@ -25,6 +27,7 @@ import {
   type StoredFrontmatter,
   type TitleHeading,
   type WordCaseEntry,
+  type WordFormEntry,
 } from "./doc-analysis.js";
 
 const BUILT_IN_EXTRACTOR_COUNT = createBuiltInExtractors({
@@ -296,6 +299,42 @@ function readWordCase(value: unknown): WordCaseEntry[] | undefined {
   return result;
 }
 
+/** [key, form, count, marked, lower] entries (lower: lower-case uses of the key in the doc): keys strictly increasing, forms that map back to their key, a marked form has marked >= count. */
+function readWordForms(value: unknown): WordFormEntry[] | undefined {
+  const list = asList(value, MAX_DOC_WORD_KEYS);
+  if (list === undefined) {
+    return undefined;
+  }
+  const result: WordFormEntry[] = [];
+  let previous: string | undefined;
+  for (const item of list) {
+    const entry = asList(item, 5);
+    if (entry === undefined || entry.length !== 5) {
+      return undefined;
+    }
+    const [key, form, count, marked, lower] = entry;
+    if (
+      typeof key !== "string" ||
+      typeof form !== "string" ||
+      key.length === 0 ||
+      form.length === 0 ||
+      form.length > MAX_PROPER_NOUN_KEY_LENGTH ||
+      hasControlCharacter(form) ||
+      properNounKey(form) !== key ||
+      (previous !== undefined && !(previous < key)) ||
+      !isCount(count, 1) ||
+      !isCount(marked, 0) ||
+      !isCount(lower, 0) ||
+      (isMarkedForm(form) && marked < count)
+    ) {
+      return undefined;
+    }
+    previous = key;
+    result.push([key, form, count, marked, lower]);
+  }
+  return result;
+}
+
 function readFrontmatter(value: unknown): StoredFrontmatter | undefined {
   const obj = asPlain(value);
   if (obj === undefined || !hasKeys(obj, ["format", "fields"])) {
@@ -350,10 +389,12 @@ function readAnalysed(
     observations,
   );
   const wordCase = readWordCase(field(obj, "wordCase"));
+  const wordForms = readWordForms(field(obj, "wordForms"));
   const problems = readProblems(field(obj, "problems"));
   if (
     titleHeadings === undefined ||
     wordCase === undefined ||
+    wordForms === undefined ||
     problems === undefined
   ) {
     return undefined;
@@ -365,6 +406,7 @@ function readAnalysed(
     observations: Object.freeze(observations),
     titleHeadings: Object.freeze(titleHeadings),
     wordCase: Object.freeze(wordCase),
+    wordForms: Object.freeze(wordForms),
     problems: Object.freeze(problems),
   });
 }
@@ -429,6 +471,7 @@ export function parseDocAnalysis(data: unknown): DocAnalysis | undefined {
         "observations",
         "titleHeadings",
         "wordCase",
+        "wordForms",
         "problems",
       ],
       ["frontmatter"],

@@ -21,6 +21,7 @@ function doc(extra: Json = {}): Json {
     observations: [],
     titleHeadings: [],
     wordCase: [],
+    wordForms: [],
     problems: [],
     ...extra,
   };
@@ -54,6 +55,26 @@ describe("count limits", () => {
     const atLimit = entries.slice(0, 10_000);
     expect(parseDocAnalysis(doc({ wordCase: atLimit }))).toBeDefined();
     expect(parseDocAnalysis(doc({ wordCase: entries }))).toBeUndefined();
+  });
+
+  it("accepts 10,000 word-form entries and refuses one more", () => {
+    const keys = sortedKeys(10_001);
+    const wordCase = keys.map((key) => [key, 1, 0]);
+    const forms = keys.map((key) => [key, key, 1, 0, 0]);
+    expect(
+      parseDocAnalysis(
+        doc({
+          wordCase: wordCase.slice(0, 10_000),
+          wordForms: forms.slice(0, 10_000),
+        }),
+      ),
+    ).toBeDefined();
+    // Word case stays at its own limit, so only the form limit can refuse this.
+    expect(
+      parseDocAnalysis(
+        doc({ wordCase: wordCase.slice(0, 10_000), wordForms: forms }),
+      ),
+    ).toBeUndefined();
   });
 
   it("accepts 200 frontmatter fields and refuses one more", () => {

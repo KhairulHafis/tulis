@@ -2,6 +2,11 @@ import { MAX_MANIFEST_FILES } from "../cache/manifests.js";
 import type { DocType } from "../doc-types/resolve-doc-type.js";
 import type { ExtractionProblemKind } from "../extract/run-extractors.js";
 import { isSafeTreePath } from "../git/list-tree.js";
+import {
+  MAX_PROPER_NOUNS,
+  MAX_PROPER_NOUN_KEY_LENGTH,
+  properNounKey,
+} from "../headings/proper-nouns.js";
 import { isObjectId } from "../git/ref-name.js";
 import type { MarkdownSyntax } from "../markdown/parse-markdown.js";
 import type { PrepareSkipReason } from "../prepare/prepare-doc.js";
@@ -21,7 +26,7 @@ import {
 } from "./build-index.js";
 import type { DocListingWarning } from "./list-docs.js";
 
-export const SAVED_INDEX_VERSION = 1;
+export const SAVED_INDEX_VERSION = 2;
 export const MAX_SAVED_LISTING_WARNINGS = 10_000;
 
 /** Longest string (UTF-16 code units) a saved index may hold. */
@@ -33,6 +38,8 @@ export interface SavedIndex {
   readonly docs: readonly IndexedDoc[];
   /** Sorted, no duplicates. */
   readonly properNouns: readonly string[];
+  /** Sorted by key, at most MAX_PROPER_NOUNS; keys are learned proper nouns or marked forms used like one. */
+  readonly properNounForms: ReadonlyMap<string, string>;
   readonly counts: IndexCounts;
   readonly stats: IndexStats;
   readonly warnings: readonly IndexWarning[];
@@ -76,6 +83,7 @@ const STAT_KEYS = [
   "nonEnglish",
   "tooLarge",
   "missing",
+  "sameContent",
 ] as const satisfies readonly (keyof IndexStats)[];
 
 // ---------------------------------------------------------------- writing
@@ -132,6 +140,7 @@ function encodeScope(scope: ScopeCounts): unknown {
         { observations: count.observations, docs: count.docs },
       ]),
     ]),
+    dimensionDocs: [...scope.dimensionDocs],
   };
 }
 
@@ -169,6 +178,7 @@ export function savedIndexData(saved: SavedIndex): unknown {
       docType: encodeDocType(doc.docType),
     })),
     properNouns: [...saved.properNouns],
+    properNounForms: [...saved.properNounForms],
     counts: encodeCounts(saved.counts),
     stats: { ...saved.stats },
     warnings: saved.warnings.map(encodeWarning),
@@ -325,6 +335,43 @@ function parseProperNouns(value: unknown): readonly string[] | undefined {
   return nouns;
 }
 
+/** [key, form] pairs sorted by key, at most MAX_PROPER_NOUNS, each form mapping back to its key. */
+function parseProperNounForms(
+  value: unknown,
+): ReadonlyMap<string, string> | undefined {
+  const entries = pairs(value, MAX_PROPER_NOUNS);
+  if (entries === undefined) return undefined;
+  const forms = new Map<string, string>();
+  let previous: string | undefined;
+  for (const [rawKey, rawForm] of entries) {
+    const key = text(rawKey);
+    const form = text(rawForm);
+    if (
+      key === undefined ||
+      form === undefined ||
+      key.length === 0 ||
+      hasControlCharacter(form) ||
+      form.length === 0 ||
+      form.length > MAX_PROPER_NOUN_KEY_LENGTH ||
+      properNounKey(form) !== key ||
+      (previous !== undefined && !(previous < key))
+    ) {
+      return undefined;
+    }
+    previous = key;
+    forms.set(key, form);
+  }
+  return forms;
+}
+
+function hasControlCharacter(value: string): boolean {
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i);
+    if (code < 0x20 || code === 0x7f) return true;
+  }
+  return false;
+}
+
 function parseValueCount(value: unknown): ValueCount | undefined {
   const plain = exact(value, ["observations", "docs"]);
   if (plain === undefined) return undefined;
@@ -357,21 +404,57 @@ function parseDimensions(value: unknown): DimensionCounts | undefined {
   return dimensions;
 }
 
+/** Sorted dimension to a positive count of at most `maxDocs`, with exactly the keys of `dimensions`. */
+function parseDimensionDocs(
+  value: unknown,
+  dimensions: DimensionCounts,
+  maxDocs: number,
+): ReadonlyMap<string, number> | undefined {
+  const entries = pairs(value, NO_LIMIT);
+  if (entries === undefined || entries.length !== dimensions.size) {
+    return undefined;
+  }
+  const result = new Map<string, number>();
+  let previous: string | undefined;
+  for (const [rawName, rawDocs] of entries) {
+    const name = text(rawName);
+    const docs = count(rawDocs);
+    if (name === undefined || docs === undefined) return undefined;
+    if (docs < 1 || docs > maxDocs || !dimensions.has(name)) return undefined;
+    if (previous !== undefined && !(previous < name)) return undefined;
+    previous = name;
+    result.set(name, docs);
+  }
+  return result;
+}
+
 function parseScope(value: unknown): ScopeCounts | undefined {
-  const plain = exact(value, ["docs", "dimensions"]);
+  const plain = exact(value, ["docs", "dimensions", "dimensionDocs"]);
   if (plain === undefined) return undefined;
   const docs = count(plain["docs"]);
   const dimensions = parseDimensions(plain["dimensions"]);
   if (docs === undefined || dimensions === undefined) return undefined;
-  return { docs, dimensions };
+  const dimensionDocs = parseDimensionDocs(
+    plain["dimensionDocs"],
+    dimensions,
+    docs,
+  );
+  if (dimensionDocs === undefined) return undefined;
+  return { docs, dimensions, dimensionDocs };
 }
 
 function parseDocTypeCounts(value: unknown): DocTypeCounts | undefined {
-  const plain = exact(value, ["docs", "dimensions", "assignedBy"]);
+  const plain = exact(value, [
+    "docs",
+    "dimensions",
+    "dimensionDocs",
+    "assignedBy",
+  ]);
   if (plain === undefined) return undefined;
   const scope = parseScope({
     docs: plain["docs"],
     dimensions: plain["dimensions"],
+    dimensionDocs: plain["dimensionDocs"],
   });
   const assigned = exact(plain["assignedBy"], [
     "frontmatter",
@@ -444,6 +527,7 @@ function parseStats(value: unknown): IndexStats | undefined {
     nonEnglish: numbers["nonEnglish"] ?? 0,
     tooLarge: numbers["tooLarge"] ?? 0,
     missing: numbers["missing"] ?? 0,
+    sameContent: numbers["sameContent"] ?? 0,
   };
 }
 
@@ -588,6 +672,7 @@ export function parseSavedIndex(data: unknown): SavedIndex | undefined {
     "settingsHash",
     "docs",
     "properNouns",
+    "properNounForms",
     "counts",
     "stats",
     "warnings",
@@ -606,6 +691,7 @@ export function parseSavedIndex(data: unknown): SavedIndex | undefined {
   }
   const docs = parseDocs(plain["docs"]);
   const properNouns = parseProperNouns(plain["properNouns"]);
+  const properNounForms = parseProperNounForms(plain["properNounForms"]);
   const counts = parseCounts(plain["counts"]);
   const stats = parseStats(plain["stats"]);
   const warnings = parseWarnings(
@@ -625,6 +711,7 @@ export function parseSavedIndex(data: unknown): SavedIndex | undefined {
   if (
     docs === undefined ||
     properNouns === undefined ||
+    properNounForms === undefined ||
     counts === undefined ||
     stats === undefined ||
     warnings === undefined ||
@@ -637,6 +724,7 @@ export function parseSavedIndex(data: unknown): SavedIndex | undefined {
     settingsHash,
     docs,
     properNouns,
+    properNounForms,
     counts,
     stats,
     warnings,

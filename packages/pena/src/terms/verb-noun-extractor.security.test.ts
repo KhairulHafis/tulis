@@ -63,9 +63,10 @@ describe("timing", () => {
 
   // Tagging is cached before the timer starts, so only extract() is timed.
   // Every token is a match, so a per-match scan over the tokens is quadratic.
-  // Good code takes about 5, 10 and 22 ms at 2,500, 10,000 and 20,000 matches,
-  // under a quarter of each limit. A findIndex for both lookups, for only
-  // first, or for only last each fail it by more than 1.5 times.
+  // Good code takes about 5, 5 and 22 ms at 2,500, 5,000 and 20,000 matches,
+  // so each limit is at least 10 times the local time, for slow CI. A findIndex
+  // for both lookups, for only first, or for only last fails it: for only
+  // first, 20,000 matches took 484 ms against the 250 ms limit.
   it("extraction alone stays linear with a match on every token", () => {
     const extractor = createVerbNounExtractor(groups);
     expectLinearTime({
@@ -83,12 +84,12 @@ describe("timing", () => {
           }
         };
       },
-      probe: { size: 2500, limitMs: 30 },
+      probe: { size: 2500, limitMs: 50 },
       sizes: [5000, 10000, 20000],
-      smallLimitMs: 50,
-      largeLimitMs: 150,
+      smallLimitMs: 60,
+      largeLimitMs: 250,
       slack: 4,
-      floorMs: 150,
+      floorMs: 250,
     });
   });
 

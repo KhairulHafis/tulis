@@ -183,7 +183,23 @@ export interface IndexSummaryInput {
 
 export function indexSummaryMessage(input: IndexSummaryInput): string {
   const { prod, prodAge, stats, elapsedMs } = input;
-  return `Indexed ${formatPlural(stats.docs, "doc")} from ${safeRef(prod.ref)} at ${toSafeText(shortCommit(prod.commit))} (prod as of ${prodAge}) in ${formatSeconds(elapsedMs)}: ${formatCount(stats.analysed)} read, ${formatCount(stats.fromCache)} reused from the cache, ${formatCount(stats.skipped)} skipped.`;
+  const parts = [
+    `${formatCount(stats.analysed)} read`,
+    `${formatCount(stats.fromCache)} reused from the cache`,
+  ];
+  if (stats.tooLarge > 0)
+    parts.push(`${formatCount(stats.tooLarge)} too large`);
+  if (stats.missing > 0) parts.push(`${formatCount(stats.missing)} missing`);
+  if (stats.sameContent > 0) {
+    parts.push(
+      `${formatCount(stats.sameContent)} with the same content as another doc`,
+    );
+  }
+  const skipped =
+    stats.skipped > 0
+      ? ` ${formatCount(stats.skipped)} of these docs ${stats.skipped === 1 ? "was" : "were"} skipped.`
+      : "";
+  return `Indexed ${formatPlural(stats.docs, "doc")} from ${safeRef(prod.ref)} at ${toSafeText(shortCommit(prod.commit))} (prod as of ${prodAge}) in ${formatSeconds(elapsedMs)}: ${parts.join(", ")}.${skipped}`;
 }
 
 export function refreshMessage(

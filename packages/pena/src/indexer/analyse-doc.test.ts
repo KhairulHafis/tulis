@@ -137,6 +137,34 @@ describe("analyseDoc", () => {
     ]);
   });
 
+  it("stores each key's most used written form, sorted by key", () => {
+    const result = analysed(DOC);
+    expect(result.wordForms).toContainEqual(["console", "Console", 2, 0, 0]);
+    const keys = result.wordForms.map((entry) => entry[0]);
+    expect(keys).toEqual([...keys].sort());
+    const parsed = parseDocAnalysis(
+      JSON.parse(JSON.stringify(result)) as unknown,
+    );
+    expect(parsed).toEqual(result);
+  });
+
+  it("stores forms of hyphenated words that the entry check accepts", () => {
+    // Shapes that made every such entry unreadable before: capitalised
+    // hyphenated words and marked ones, mid-sentence and at a start.
+    const text =
+      "# Notes\n\nWe run a Self-Managed site on Hyper-V. Use GitLab-CI and Self-Managed runners. " +
+      "Self-Managed is common. SSH is used. The Role-Based rules apply.\n";
+    const result = analysed(text);
+    const byKey = new Map(result.wordForms.map((e) => [e[0], e] as const));
+    expect(byKey.get("self-managed")?.[3]).toBe(0);
+    expect(byKey.get("gitlab-ci")?.[3]).toBe(1);
+    expect(byKey.get("ssh")?.[3]).toBe(1);
+    const parsed = parseDocAnalysis(
+      JSON.parse(JSON.stringify(result)) as unknown,
+    );
+    expect(parsed).toEqual(result);
+  });
+
   it("stores word counts as sorted triples equal to countWordCase", () => {
     const result = analysed(DOC);
     const doc = prepareDoc(DOC, "markdown");
@@ -211,5 +239,85 @@ describe("analyseDoc", () => {
       const stored = JSON.parse(JSON.stringify(analysis)) as unknown;
       expect(parseDocAnalysis(stored)).toEqual(analysis);
     }
+  });
+
+  it("writes only entries the reader accepts, for odd words", () => {
+    const pieces = [
+      "GitLab",
+      "gitlab",
+      "Git",
+      "SSH",
+      "ssh",
+      "Self-Managed",
+      "Hyper-V",
+      "X-",
+      "-A",
+      "A-B-C",
+      "a-B",
+      "A-b-C",
+      "x-Y",
+      "iOS",
+      "OAuth",
+      "eBPF",
+      "I",
+      "A",
+      "a",
+      "and",
+      "AND",
+      "And",
+      "Kubernetes's",
+      "SSH's",
+      "Docker's's",
+      "O'Brien",
+      "McDonald's",
+      "1st",
+      "A1",
+      "a1B",
+      "3D",
+      "x2",
+      "ab-CD-ef",
+      "caf" + String.fromCodePoint(0xc9) + "-Ab",
+      String.fromCodePoint(0xc9) + "COLE-Ab",
+      "E" + String.fromCodePoint(0x301) + "cole",
+      "Gro" + String.fromCodePoint(0xdf) + "e",
+      "I" + String.fromCodePoint(0x307) + "stanbul",
+      "a" + String.fromCodePoint(0x7) + "B",
+      "x" + String.fromCodePoint(0x200b) + "Y",
+      "z" + String.fromCodePoint(0x1d400) + "Q",
+      "Q" + "q".repeat(120),
+      "A-" + "b".repeat(110),
+      "'S",
+      "\u2019s",
+      "A'S",
+    ];
+    // A fixed linear congruential generator, so the docs are the same each run.
+    let seed = 12345;
+    const next = (n: number): number => {
+      seed = (seed * 1103515245 + 12345) % 2147483648;
+      return seed % n;
+    };
+    let withForms = 0;
+    for (let round = 0; round < 150; round += 1) {
+      const paragraphs: string[] = [];
+      for (let p = 0; p < 3; p += 1) {
+        const words: string[] = [];
+        for (let w = 0; w < 12; w += 1) {
+          words.push(pieces[next(pieces.length)] ?? "x");
+        }
+        paragraphs.push(words.join(" ") + (next(2) === 0 ? "." : ""));
+      }
+      const analysis = analyseDoc(paragraphs.join("\n\n") + "\n", "markdown", {
+        registry,
+      });
+      if (analysis.kind === "analysed" && analysis.wordForms.length > 0) {
+        withForms += 1;
+      }
+      const stored = JSON.parse(JSON.stringify(analysis)) as unknown;
+      expect(parseDocAnalysis(stored), paragraphs.join(" / ")).toEqual(
+        analysis,
+      );
+    }
+    // Not vacuous: most docs have forms.
+    expect(withForms).toBeGreaterThan(100);
   });
 });

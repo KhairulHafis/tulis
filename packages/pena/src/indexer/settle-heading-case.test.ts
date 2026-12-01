@@ -34,6 +34,7 @@ const DOC: AnalysedDoc = {
     { observation: 3, keys: ["docker"] },
   ],
   wordCase: [],
+  wordForms: [],
   problems: [],
 };
 

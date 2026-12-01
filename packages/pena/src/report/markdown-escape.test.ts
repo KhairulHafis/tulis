@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   codeSpan,
+  safeCodeSpan,
   escapeMarkdownText,
   markdownLink,
 } from "./markdown-escape.js";
@@ -14,6 +15,43 @@ describe("escapeMarkdownText", () => {
     expect(escapeMarkdownText(`a${syntax}`)).toBe(
       "a" + Array.from(syntax, (c) => "\\" + c).join(""),
     );
+  });
+
+  it("leaves an underscore between two letters or digits plain", () => {
+    const cjk = String.fromCodePoint(0x4e2d);
+    const accent = String.fromCodePoint(0xe9);
+    const astral = String.fromCodePoint(0x1d400);
+    expect(escapeMarkdownText("feature_gate")).toBe("feature_gate");
+    expect(escapeMarkdownText("a_b_c")).toBe("a_b_c");
+    expect(escapeMarkdownText("1_2")).toBe("1_2");
+    expect(escapeMarkdownText("a_2")).toBe("a_2");
+    expect(escapeMarkdownText(`${cjk}_${cjk}`)).toBe(`${cjk}_${cjk}`);
+    expect(escapeMarkdownText(`${accent}_${accent}`)).toBe(
+      `${accent}_${accent}`,
+    );
+    expect(escapeMarkdownText(`${astral}_${astral}`)).toBe(
+      `${astral}_${astral}`,
+    );
+  });
+
+  it("escapes every other underscore", () => {
+    expect(escapeMarkdownText("_")).toBe("\\_");
+    expect(escapeMarkdownText("_a")).toBe("\\_a");
+    expect(escapeMarkdownText("a_")).toBe("a\\_");
+    expect(escapeMarkdownText("_a_b")).toBe("\\_a_b");
+    expect(escapeMarkdownText("a_b_")).toBe("a_b\\_");
+    expect(escapeMarkdownText("a__b")).toBe("a\\_\\_b");
+    expect(escapeMarkdownText("a__b__c")).toBe("a\\_\\_b\\_\\_c");
+    expect(escapeMarkdownText("__init__")).toBe("\\_\\_init\\_\\_");
+    expect(escapeMarkdownText("a_ b")).toBe("a\\_ b");
+    expect(escapeMarkdownText("a _b")).toBe("a \\_b");
+    expect(escapeMarkdownText("a_-b")).toBe("a\\_-b");
+    expect(escapeMarkdownText("a_*b")).toBe("a\\_\\*b");
+    expect(escapeMarkdownText("a*_b")).toBe("a\\*\\_b");
+    expect(escapeMarkdownText("(_)")).toBe("\\(\\_\\)");
+    // The zero-width space that splits autolinks is not a letter.
+    expect(escapeMarkdownText("www_a.b")).toBe("www_a.b");
+    expect(escapeMarkdownText("www._b")).toContain("\\_b");
   });
 
   it("leaves readable punctuation alone", () => {
@@ -146,5 +184,30 @@ describe("codeSpan", () => {
     expect(codeSpan("```")).toBe("```` ``` ````");
     expect(codeSpan("$ ")).toBe("` $  `");
     expect(codeSpan(" x")).toBe("`  x `");
+  });
+});
+
+describe("safeCodeSpan", () => {
+  it("wraps plain text like codeSpan", () => {
+    expect(safeCodeSpan("none")).toBe("`none`");
+    expect(safeCodeSpan("a_b")).toBe("`a_b`");
+  });
+
+  it("cleans control characters, bidi controls and long text", () => {
+    expect(safeCodeSpan("a\nb")).toBe("`a b`");
+    expect(safeCodeSpan(String.fromCodePoint(0x202e))).toBe(`\`${FFFD}\``);
+    expect(safeCodeSpan("a".repeat(201))).toBe(
+      "`" + "a".repeat(200) + ELLIPSIS + "`",
+    );
+  });
+
+  it("is safe with backticks", () => {
+    expect(safeCodeSpan("a`b")).toBe("``a`b``");
+    expect(safeCodeSpan("`")).toBe("`` ` ``");
+  });
+
+  it("escapes a pipe in a table, and leaves it alone elsewhere", () => {
+    expect(safeCodeSpan("a|b")).toBe("`a\\|b`");
+    expect(safeCodeSpan("a|b", false)).toBe("`a|b`");
   });
 });

@@ -14,8 +14,9 @@ function value(
   docs: number,
   share: number,
   evidence: ReportValue["evidence"] = [],
+  spelling?: string,
 ): ReportValue {
-  return { value: name, observations, docs, share, evidence };
+  return { value: name, observations, docs, share, evidence, spelling };
 }
 
 function dimension(
@@ -30,6 +31,7 @@ function dimension(
     status,
     winner,
     totalObservations,
+    docs: 10,
     values,
     otherValues: 0,
     otherObservations: 0,
@@ -49,8 +51,13 @@ function docType(
   };
 }
 
-function section(name: string, docs: number, share: number): CommonSection {
-  return { name, docs, share };
+function section(
+  name: string,
+  docs: number,
+  share: number,
+  displayName = name.charAt(0).toUpperCase() + name.slice(1),
+): CommonSection {
+  return { name, displayName, docs, share };
 }
 
 const NOW = new Date("2026-11-29T14:03:11+01:00");
@@ -124,10 +131,16 @@ function fullReport(): HouseStyleReport {
       value("all-ones", 1, 1, 0.004),
     ]),
     dimension("admonition.syntax", "convention", "github-alert", 50, [
-      value("github-alert", 50, 25, 1),
+      value("github-alert", 50, 25, 1, [], "> [!note]"),
     ]),
     dimension("code.lang-name.shell", "convention", "bash", 100, [
       value("bash", 90, 40, 0.9),
+    ]),
+    dimension("code.lang-name.text", "convention", "none", 100, [
+      value("none", 100, 40, 1),
+    ]),
+    dimension("code.shell-prompt", "too-few-docs", undefined, 3, [
+      value("none", 3, 2, 1),
     ]),
     dimension("code.lang-tag", "convention", "present", 10, [
       value("present", 10, 5, 1, shellEvidence),
@@ -164,7 +177,7 @@ function fullReport(): HouseStyleReport {
       dimensions: repoDimensions,
       commonSections: [
         section("prerequisites", 61, 0.0643),
-        section("whatsnext", 500, 0.5274),
+        section("what's next", 500, 0.5274),
         section("troubleshooting", 9, 0.0095),
       ],
     },
@@ -217,107 +230,104 @@ describe("renderReportMarkdown", () => {
   it("renders a full report", () => {
     expect(renderReportMarkdown(fullReport(), { now: NOW }))
       .toMatchInlineSnapshot(`
-      "# House style report
+        "# House style report
 
-      Prod: branch main, ref origin/main, commit 0123456, as of 26 Nov 2026 (3 days ago).
+        Prod: branch main, ref origin/main, commit 0123456, as of 26 Nov 2026 (3 days ago).
 
-      Tulis learned 23 conventions from 1,200 docs.
+        Tulis learned 23 conventions from 1,200 docs.
 
-      A convention needs 80% of uses, seen in at least 5 docs.
+        A convention needs 80% of uses, seen in at least 5 docs.
 
-      ## Terminology
+        ## Terminology
 
-      | Convention | Result | Share | Uses | Docs | Evidence |
-      | --- | --- | --- | --- | --- | --- |
-      | Sign in | sign in | 95% | 38 of 40 | 20 | [docs/a.md:3](docs/a.md#L3), [docs/b.md:9](docs/b.md#L9) |
-      | Sign in (verb) | No clear convention: sign in 55%, log in 45% | 55% | 11 of 20 | 6 | [docs/c.md:1](docs/c.md#L1), [docs/d.md:2](docs/d.md#L2) |
+        | Convention | Result | Share | Uses | Docs | Evidence |
+        | --- | --- | --- | --- | --- | --- |
+        | Sign in | sign in | 95% | 38 of 40 | 20 | [docs/a.md:3](docs/a.md#L3), [docs/b.md:9](docs/b.md#L9) |
+        | Sign in (verb) | No clear convention: sign in 55%, log in 45% | 55% | 11 of 20 | 6 | [docs/c.md:1](docs/c.md#L1), [docs/d.md:2](docs/d.md#L2) |
 
-      ## Phrasing
+        ## Headings
 
-      | Convention | Result | Share | Uses | Docs | Evidence |
-      | --- | --- | --- | --- | --- | --- |
-      | Purpose clause position | Too few docs | 66% | 2 of 3 | 2 |  |
+        | Convention | Result | Share | Uses | Docs | Evidence |
+        | --- | --- | --- | --- | --- | --- |
+        | Page title case | Sentence case | 94% | 1,130 of 1,200 | 1,100 | [docs/h.md:1](docs/h.md#L1) |
+        | Lower heading case | No clear convention: Sentence case 79%, Title case 20% | 79% | 796 of 1,000 | 700 |  |
 
-      ## Headings
+        ## Procedures
 
-      | Convention | Result | Share | Uses | Docs | Evidence |
-      | --- | --- | --- | --- | --- | --- |
-      | Page title case | Sentence case | 94% | 1,130 of 1,200 | 1,100 | [docs/h.md:1](docs/h.md#L1) |
-      | Lower heading case | No clear convention: Sentence case 79%, Title case 20% | 79% | 796 of 1,000 | 700 |  |
+        | Convention | Result | Share | Uses | Docs | Evidence |
+        | --- | --- | --- | --- | --- | --- |
+        | Step numbering | Sequential (\`1. 2. 3.\`) | >99% | 299 of 300 | 100 |  |
 
-      ## Procedures
+        ## Notes and warnings
 
-      | Convention | Result | Share | Uses | Docs | Evidence |
-      | --- | --- | --- | --- | --- | --- |
-      | Step numbering | Sequential (\`1. 2. 3.\`) | 99% | 299 of 300 | 100 |  |
+        | Convention | Result | Share | Uses | Docs | Evidence |
+        | --- | --- | --- | --- | --- | --- |
+        | Note syntax | GitHub alert (\`> [!note]\`) | 100% | 50 of 50 | 25 |  |
 
-      ## Notes and warnings
+        ## Code blocks
 
-      | Convention | Result | Share | Uses | Docs | Evidence |
-      | --- | --- | --- | --- | --- | --- |
-      | Note syntax | GitHub alert (\`> [!NOTE]\`) | 100% | 50 of 50 | 25 |  |
+        | Convention | Result | Share | Uses | Docs | Evidence |
+        | --- | --- | --- | --- | --- | --- |
+        | Language name for \`shell\` | \`bash\` | 90% | 90 of 100 | 40 |  |
+        | Language name for \`text\` | \`none\` | 100% | 100 of 100 | 40 |  |
+        | Language tag on code blocks | Present | 100% | 10 of 10 | 5 | [docs/my guide/a \\(1\\).md:7](docs/my%20guide/a%20%281%29.md#L7) |
 
-      ## Code blocks
+        ## UI labels
 
-      | Convention | Result | Share | Uses | Docs | Evidence |
-      | --- | --- | --- | --- | --- | --- |
-      | Language name for shell | bash | 90% | 90 of 100 | 40 |  |
-      | Language tag on code blocks | Present | 100% | 10 of 10 | 5 | [docs/my guide/a \\(1\\).md:7](docs/my%20guide/a%20%281%29.md#L7) |
+        | Convention | Result | Share | Uses | Docs | Evidence |
+        | --- | --- | --- | --- | --- | --- |
+        | UI label format | Bold | 100% | 10 of 10 | 5 |  |
 
-      ## UI labels
+        ## Page shape
 
-      | Convention | Result | Share | Uses | Docs | Evidence |
-      | --- | --- | --- | --- | --- | --- |
-      | UI label format | Bold | 100% | 10 of 10 | 5 |  |
+        | Convention | Result | Share | Uses | Docs | Evidence |
+        | --- | --- | --- | --- | --- | --- |
+        | Intro paragraph after the title | No clear convention |  |  |  |  |
 
-      ## Page shape
+        ## Other
 
-      | Convention | Result | Share | Uses | Docs | Evidence |
-      | --- | --- | --- | --- | --- | --- |
-      | Intro paragraph after the title | No clear convention |  |  |  |  |
+        | Convention | Result | Share | Uses | Docs | Evidence |
+        | --- | --- | --- | --- | --- | --- |
+        | zzz.custom | odd\\|value | 100% | 10 of 10 | 4 |  |
 
-      ## Other
+        2 more checks had too few docs to decide. The JSON report lists them.
 
-      | Convention | Result | Share | Uses | Docs | Evidence |
-      | --- | --- | --- | --- | --- | --- |
-      | zzz.custom | odd\\|value | 100% | 10 of 10 | 4 |  |
+        ## Common sections
 
-      ## Common sections
+        - Prerequisites: 61 of 948 docs (6%)
+        - What's next: 500 of 948 docs (53%)
+        - Troubleshooting: 9 of 948 docs (<1%)
 
-      - Prerequisites: 61 of 948 docs (6%)
-      - What's next: 500 of 948 docs (52%)
-      - Troubleshooting: 9 of 948 docs (<1%)
+        ## Doc types
 
-      ## Doc types
+        | Doc type | Docs | Assigned by | Counts used |
+        | --- | --- | --- | --- |
+        | tutorial | 19 | frontmatter content_type (12), folder (3), rule 1 docs/api/\\*\\*, ref/\\*.md (4) | Own |
+        | concept | 3 | folder (3) | Whole repo (fewer than 5 docs) |
+        | empty | 1 |  | Own |
 
-      | Doc type | Docs | Assigned by | Counts used |
-      | --- | --- | --- | --- |
-      | tutorial | 19 | frontmatter content\\_type (12), folder (3), rule 1 docs/api/\\*\\*, ref/\\*.md (4) | Own |
-      | concept | 3 | folder (3) | Whole repo (fewer than 5 docs) |
-      | empty | 1 |  | Own |
+        ### tutorial
 
-      ### tutorial
+        Conventions that differ from the whole repo:
 
-      Conventions that differ from the whole repo:
+        | Convention | Result | Share | Uses | Docs | Evidence |
+        | --- | --- | --- | --- | --- | --- |
+        | Page title case | Title case | 100% | 20 of 20 | 10 | [docs/t.md:1](docs/t.md#L1) |
 
-      | Convention | Result | Share | Uses | Docs | Evidence |
-      | --- | --- | --- | --- | --- | --- |
-      | Page title case | Title case | 100% | 20 of 20 | 10 | [docs/t.md:1](docs/t.md#L1) |
+        Common sections:
 
-      Common sections:
+        - Objectives: 12 of 19 docs (63%)
 
-      - Objectives: 12 of 19 docs (63%)
+        ## Not counted
 
-      ## Not counted
-
-      - 3 docs skipped
-      - 200 non-English docs
-      - 1 file too large
-      - 2 missing files
-      - 40 docs with no doc type
-      - 4 docs whose evidence could not be read
-      "
-    `);
+        - 3 docs skipped
+        - 200 non-English docs
+        - 1 file too large
+        - 2 missing files
+        - 40 docs with no doc type
+        - 4 docs whose evidence could not be read
+        "
+      `);
   });
 
   it("renders a too-few-docs report with singular wording", () => {
@@ -340,6 +350,10 @@ describe("renderReportMarkdown", () => {
       Tulis learned 1 convention from 1 doc. Tulis needs at least 5 docs to learn conventions and found 1. The report still lists what it found.
 
       A convention needs 80% of uses, seen in at least 1 doc.
+
+      ## Terminology
+
+      No word groups yet: they come with Tulis's seed list.
       "
     `);
   });
@@ -347,15 +361,19 @@ describe("renderReportMarkdown", () => {
   it("renders an empty report with no optional sections", () => {
     expect(renderReportMarkdown(baseReport(), { now: NOW }))
       .toMatchInlineSnapshot(`
-      "# House style report
+        "# House style report
 
-      Prod: branch main, ref origin/main, commit 0123456, as of 26 Nov 2026 (3 days ago).
+        Prod: branch main, ref origin/main, commit 0123456, as of 26 Nov 2026 (3 days ago).
 
-      Tulis learned 0 conventions from 0 docs.
+        Tulis learned 0 conventions from 0 docs.
 
-      A convention needs 80% of uses, seen in at least 5 docs.
-      "
-    `);
+        A convention needs 80% of uses, seen in at least 5 docs.
+
+        ## Terminology
+
+        No word groups yet: they come with Tulis's seed list.
+        "
+      `);
   });
 
   it("uses singular wording in the not counted lines", () => {
@@ -380,6 +398,10 @@ describe("renderReportMarkdown", () => {
 
       A convention needs 80% of uses, seen in at least 5 docs.
 
+      ## Terminology
+
+      No word groups yet: they come with Tulis's seed list.
+
       ## Not counted
 
       - 1 doc skipped
@@ -392,38 +414,129 @@ describe("renderReportMarkdown", () => {
     `);
   });
 
-  it("rounds shares down", () => {
+  function shareCells(
+    entries: readonly [number, number][],
+    threshold = 0.8,
+  ): (string | undefined)[] {
     const report = baseReport({
+      settings: { ...baseReport().settings, threshold },
       repo: {
         docs: 1,
         commonSections: [],
-        dimensions: [
-          dimension("a.one", "convention", "x", 1000, [
-            value("x", 796, 1, 0.796),
+        dimensions: entries.map(([share, observations], i) =>
+          dimension(`a.n${String(i)}`, "convention", "x", 1000, [
+            value("x", observations, 1, share),
           ]),
-          dimension("a.two", "convention", "x", 1000, [
-            value("x", 4, 1, 0.004),
-          ]),
-          dimension("a.three", "convention", "x", 1000, [
-            value("x", 1000, 1, 1),
-          ]),
-          dimension("a.four", "convention", "x", 100, [
-            value("x", 58, 1, 0.58),
-          ]),
-          dimension("a.five", "convention", "x", 100, [value("x", 0, 0, 0)]),
-        ],
+        ),
       },
     });
-    const rows = renderReportMarkdown(report, { now: NOW })
+    return renderReportMarkdown(report, { now: NOW })
       .split("\n")
-      .filter((line) => line.startsWith("| a"));
-    expect(rows.map((r) => r.split(" | ")[2])).toEqual([
-      "79%",
+      .filter((line) => line.startsWith("| a"))
+      .map((r) => r.split(" | ")[2]);
+  }
+
+  it("rounds shares to the nearest whole percent", () => {
+    expect(
+      shareCells([
+        [0.004, 4],
+        [1, 1000],
+        [0.58, 580],
+        [0, 0],
+        [0.9417, 942],
+        [0.9967, 997],
+        [0.01, 10],
+        [0.0149, 15],
+        [0.805, 805],
+        [0.8049, 805],
+      ]),
+    ).toEqual([
       "<1%",
       "100%",
       "58%",
       "0%",
+      "94%",
+      ">99%",
+      "1%",
+      "1%",
+      "81%",
+      "80%",
     ]);
+  });
+
+  it("rounds a half up at 0.5", () => {
+    // 0.795 is below the 0.9 threshold here, so only rounding applies.
+    expect(shareCells([[0.795, 795]], 0.9)).toEqual(["80%"]);
+  });
+
+  it("never shows a share below the threshold at the threshold percent", () => {
+    expect(shareCells([[0.796, 796]])).toEqual(["79%"]);
+    expect(shareCells([[0.799999, 799]])).toEqual(["79%"]);
+    // 0.795 rounds to 80 (a half rounds up) but is below the threshold.
+    expect(shareCells([[0.795, 795]])).toEqual(["79%"]);
+    // At the threshold (within 1e-9) it shows the threshold percent.
+    expect(shareCells([[0.8, 800]])).toEqual(["80%"]);
+    expect(shareCells([[0.8 - 5e-10, 800]])).toEqual(["80%"]);
+    // Above 0.8 nothing changes.
+    expect(shareCells([[0.804, 804]])).toEqual(["80%"]);
+    // A lower share is not touched.
+    expect(shareCells([[0.794, 794]])).toEqual(["79%"]);
+    // The cap follows the threshold.
+    expect(shareCells([[0.896, 896]], 0.9)).toEqual(["89%"]);
+    expect(shareCells([[0.804, 804]], 0.805)).toEqual(["80%"]);
+  });
+
+  it("applies the cap to split values and common sections", () => {
+    const report = baseReport({
+      repo: {
+        docs: 1000,
+        commonSections: [section("intro", 796, 0.796)],
+        dimensions: [
+          dimension("a.split", "no-clear-convention", undefined, 1000, [
+            value("x", 796, 1, 0.796),
+            value("y", 204, 1, 0.204),
+          ]),
+        ],
+      },
+    });
+    const text = renderReportMarkdown(report, { now: NOW });
+    expect(text).toContain("x 79%, y 20%");
+    expect(text).toContain("- Intro: 796 of 1,000 docs (79%)");
+  });
+
+  it("shows >99% for a share that is not unanimous", () => {
+    expect(
+      shareCells([
+        [40923 / 40927, 40923],
+        [2799 / 2799, 2799],
+        [199 / 200, 199],
+        [1989 / 2000, 1989],
+      ]),
+    ).toEqual([">99%", "100%", ">99%", "99%"]);
+  });
+
+  it("shows >99% for every threshold", () => {
+    expect(shareCells([[999 / 1000, 999]], 1)).toEqual([">99%"]);
+    expect(shareCells([[999 / 1000, 999]], 0.9)).toEqual([">99%"]);
+    expect(shareCells([[1, 1000]], 1)).toEqual(["100%"]);
+  });
+
+  it("shows >99% in split values and common sections", () => {
+    const report = baseReport({
+      repo: {
+        docs: 1000,
+        commonSections: [section("intro", 999, 999 / 1000)],
+        dimensions: [
+          dimension("a.split", "no-clear-convention", undefined, 1000, [
+            value("x", 999, 1, 999 / 1000),
+            value("y", 1, 1, 1 / 1000),
+          ]),
+        ],
+      },
+    });
+    const text = renderReportMarkdown(report, { now: NOW });
+    expect(text).toContain("x >99%, y <1%");
+    expect(text).toContain("- Intro: 999 of 1,000 docs (>99%)");
   });
 
   it("uses comma thousands separators", () => {
@@ -458,5 +571,224 @@ describe("renderReportMarkdown", () => {
     expect(text.endsWith("\n\n")).toBe(false);
     expect(text).not.toMatch(/ \n/);
     expect(text).not.toMatch(/\r/);
+  });
+});
+
+describe("renderReportMarkdown categories", () => {
+  function tooFew(name: string): ReportDimension {
+    return dimension(name, "too-few-docs", undefined, 2, [value("x", 2, 1, 1)]);
+  }
+  function decided(name: string): ReportDimension {
+    return dimension(name, "convention", "x", 10, [value("x", 10, 5, 1)]);
+  }
+  function render(dimensions: ReportDimension[]): string {
+    return renderReportMarkdown(
+      baseReport({ repo: { docs: 10, dimensions, commonSections: [] } }),
+      { now: NOW },
+    );
+  }
+
+  it("leaves a too-few-docs row out of its category table", () => {
+    const text = render([
+      decided("term.a"),
+      tooFew("term.b"),
+      decided("ui.format"),
+    ]);
+    expect(text).toContain("| A |");
+    expect(text).not.toContain("| B |");
+    expect(text).not.toContain("Too few docs");
+    expect(text).toContain(
+      "1 more check had too few docs to decide. The JSON report lists them.",
+    );
+  });
+
+  it("leaves out a category whose rows are all too few docs, with its heading", () => {
+    const text = render([
+      decided("term.a"),
+      tooFew("heading.case.h1"),
+      tooFew("heading.end-punct"),
+    ]);
+    expect(text).toContain("## Terminology");
+    expect(text).not.toContain("## Headings");
+    expect(text).toContain(
+      "2 more checks had too few docs to decide. The JSON report lists them.",
+    );
+  });
+
+  it("puts the count line after the last category and before common sections", () => {
+    const report = baseReport({
+      repo: {
+        docs: 10,
+        dimensions: [decided("term.a"), tooFew("ui.format")],
+        commonSections: [section("intro", 8, 0.8)],
+      },
+    });
+    const text = renderReportMarkdown(report, { now: NOW });
+    const line = text.indexOf("1 more check had");
+    expect(line).toBeGreaterThan(text.indexOf("## Terminology"));
+    expect(line).toBeLessThan(text.indexOf("## Common sections"));
+  });
+
+  it("has no count line when nothing has too few docs", () => {
+    expect(render([decided("term.a")])).not.toContain("more check");
+  });
+
+  it("does not list too-few-docs rows in doc type tables", () => {
+    const report = baseReport({
+      docTypes: [
+        docType({
+          type: "guide",
+          differences: [tooFew("term.z"), decided("ui.format")],
+        }),
+      ],
+    });
+    const text = renderReportMarkdown(report, { now: NOW });
+    expect(text).not.toContain("Too few docs");
+    expect(text).not.toContain("| Z |");
+    expect(text).toContain("| UI label format |");
+  });
+
+  const WORD_GROUPS = "No word groups yet: they come with Tulis's seed list.";
+
+  it("explains an absent Terminology category in its place", () => {
+    const text = render([decided("heading.case.h1"), decided("ui.format")]);
+    expect(text).toContain(`## Terminology\n\n${WORD_GROUPS}\n\n## Headings`);
+  });
+
+  it("does not add the word groups line when term dimensions exist", () => {
+    expect(render([decided("term.a")])).not.toContain(WORD_GROUPS);
+    // Only too-few term rows: the category goes, with no explanation.
+    const text = render([tooFew("term.a"), decided("ui.format")]);
+    expect(text).not.toContain(WORD_GROUPS);
+    expect(text).not.toContain("## Terminology");
+  });
+});
+
+describe("renderReportMarkdown note syntax and languages", () => {
+  function syntaxRow(valueName: string, spelling: string | undefined): string {
+    const report = baseReport({
+      repo: {
+        docs: 10,
+        commonSections: [],
+        dimensions: [
+          dimension("admonition.syntax", "convention", valueName, 10, [
+            value(valueName, 10, 5, 1, [], spelling),
+          ]),
+        ],
+      },
+    });
+    return (
+      renderReportMarkdown(report, { now: NOW })
+        .split("\n")
+        .find((l) => l.startsWith("| Note syntax")) ?? ""
+    );
+  }
+
+  it("shows the repo's own marker for the three syntaxes", () => {
+    expect(syntaxRow("github-alert", "> [!note]")).toContain(
+      "| GitHub alert (`> [!note]`) |",
+    );
+    expect(syntaxRow("github-alert", "> [!WARNING]")).toContain(
+      "| GitHub alert (`> [!WARNING]`) |",
+    );
+    expect(syntaxRow("hugo-shortcode", "{{% note %}}")).toContain(
+      "| Hugo shortcode (`{{% note %}}`) |",
+    );
+    expect(syntaxRow("hugo-shortcode", "{{< note >}}")).toContain(
+      "| Hugo shortcode (`{{< note >}}`) |",
+    );
+    expect(syntaxRow("directive", ":::note")).toContain(
+      "| Directive (`:::note`) |",
+    );
+  });
+
+  it("keeps the fixed example without a spelling", () => {
+    expect(syntaxRow("github-alert", undefined)).toContain(
+      "| GitHub alert (`> [!NOTE]`) |",
+    );
+    expect(syntaxRow("hugo-shortcode", undefined)).toContain(
+      "| Hugo shortcode (`{{< note >}}`) |",
+    );
+    expect(syntaxRow("directive", undefined)).toContain(
+      "| Directive (`:::note`) |",
+    );
+  });
+
+  it("ignores a spelling on the other syntaxes", () => {
+    expect(syntaxRow("blockquote-label", "> [!note]")).toContain(
+      "| Blockquote label (`> **Note:**`) |",
+    );
+  });
+
+  it("shows language names in code style, including none", () => {
+    const report = baseReport({
+      repo: {
+        docs: 10,
+        commonSections: [],
+        dimensions: [
+          dimension(
+            "code.lang-name.shell",
+            "no-clear-convention",
+            undefined,
+            10,
+            [value("none", 6, 5, 0.6), value("sh|`x", 4, 5, 0.4)],
+          ),
+        ],
+      },
+    });
+    const text = renderReportMarkdown(report, { now: NOW });
+    expect(text).toContain("| Language name for `shell` |");
+    expect(text).toContain("`none` 60%");
+    expect(text).toContain("``sh\\|`x`` 40%");
+  });
+
+  it("shows three evidence links per value in the Markdown", () => {
+    const evidence = [1, 2, 3, 4, 5].map((n) => ({
+      file: `docs/f${String(n)}.md`,
+      line: n,
+    }));
+    const report = baseReport({
+      repo: {
+        docs: 10,
+        commonSections: [],
+        dimensions: [
+          dimension("ui.format", "convention", "bold", 10, [
+            value("bold", 10, 5, 1, evidence),
+          ]),
+        ],
+      },
+    });
+    const row =
+      renderReportMarkdown(report, { now: NOW })
+        .split("\n")
+        .find((l) => l.startsWith("| UI label format")) ?? "";
+    expect(row.match(/\]\(docs\//g)).toHaveLength(3);
+    expect(row).toContain("docs/f3.md:3");
+    expect(row).not.toContain("docs/f4.md");
+  });
+});
+
+describe("renderReportMarkdown section names", () => {
+  it("shows the display name, escaped, and a heading placeholder in code style", () => {
+    const report = baseReport({
+      repo: {
+        docs: 100,
+        dimensions: [],
+        commonSections: [
+          section("gitlab runner", 20, 0.2, "GitLab runner"),
+          section("a_b *x*", 10, 0.1, "A_b *x*"),
+          {
+            name: '{{% heading "odd" %}}',
+            displayName: '{{% heading "odd" %}}',
+            docs: 9,
+            share: 0.09,
+          },
+        ],
+      },
+    });
+    const text = renderReportMarkdown(report, { now: NOW });
+    expect(text).toContain("- GitLab runner: 20 of 100 docs (20%)");
+    expect(text).toContain("- A_b \\*x\\*: 10 of 100 docs (10%)");
+    expect(text).toContain('- `{{% heading "odd" %}}`: 9 of 100 docs (9%)');
   });
 });

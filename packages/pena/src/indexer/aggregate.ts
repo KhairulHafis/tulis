@@ -1,6 +1,6 @@
 import type { DocType } from "../doc-types/resolve-doc-type.js";
 import type { ExtractionProblem } from "../extract/run-extractors.js";
-import type { WordCaseCount } from "../headings/proper-nouns.js";
+import type { WordCaseCount, WordForm } from "../headings/proper-nouns.js";
 import type { AnalysedDoc, StoredFrontmatter } from "./doc-analysis.js";
 import { isStillTitle } from "./settle-heading-case.js";
 
@@ -16,6 +16,8 @@ export type DimensionCounts = ReadonlyMap<
 export interface ScopeCounts {
   readonly docs: number;
   readonly dimensions: DimensionCounts;
+  /** Dimension to the number of docs with at least one observation in it, sorted. */
+  readonly dimensionDocs: ReadonlyMap<string, number>;
 }
 export interface DocTypeAssignment {
   readonly frontmatter: number;
@@ -51,6 +53,8 @@ export interface AnalysedSummary {
   readonly counts: ObservationCounts;
   readonly pending: readonly PendingTitle[];
   readonly wordCase: ReadonlyMap<string, WordCaseCount>;
+  /** Each key's most used written form in this doc. */
+  readonly wordForms: ReadonlyMap<string, WordForm>;
   readonly frontmatter: StoredFrontmatter | undefined;
   readonly problems: readonly ExtractionProblem[];
 }
@@ -87,10 +91,15 @@ export function summariseAnalysis(analysis: AnalysedDoc): AnalysedSummary {
   for (const [key, upper, lower] of analysis.wordCase) {
     wordCase.set(key, { upper, lower });
   }
+  const wordForms = new Map<string, WordForm>();
+  for (const [key, form, count, marked, lower] of analysis.wordForms) {
+    wordForms.set(key, { form, count, marked, lower });
+  }
   return {
     counts,
     pending,
     wordCase,
+    wordForms,
     frontmatter: analysis.frontmatter,
     problems: analysis.problems,
   };
@@ -121,6 +130,7 @@ export interface CountedDoc {
 class ScopeBuilder {
   docs = 0;
   readonly dimensions = new Map<string, Map<string, ValueCount>>();
+  readonly dimensionDocs = new Map<string, number>();
 
   add(counts: ObservationCounts): void {
     this.docs += 1;
@@ -130,6 +140,10 @@ class ScopeBuilder {
         target = new Map();
         this.dimensions.set(dimension, target);
       }
+      this.dimensionDocs.set(
+        dimension,
+        (this.dimensionDocs.get(dimension) ?? 0) + 1,
+      );
       for (const [value, observations] of values) {
         const before = target.get(value);
         target.set(value, {
@@ -165,6 +179,12 @@ function sortedDimensions(
     result.set(dimension, sorted);
   }
   return result;
+}
+
+function sortedDimensionDocs(
+  source: ReadonlyMap<string, number>,
+): ReadonlyMap<string, number> {
+  return new Map([...source].sort(([a], [b]) => compareText(a, b)));
 }
 
 /**
@@ -210,6 +230,7 @@ export function countDocs(docs: Iterable<CountedDoc>): IndexCounts {
     docTypes.set(name, {
       docs: builder.docs,
       dimensions: sortedDimensions(builder.dimensions),
+      dimensionDocs: sortedDimensionDocs(builder.dimensionDocs),
       assignedBy: {
         frontmatter: builder.frontmatter,
         folder: builder.folder,
@@ -218,7 +239,11 @@ export function countDocs(docs: Iterable<CountedDoc>): IndexCounts {
     });
   }
   return {
-    repo: { docs: repo.docs, dimensions: sortedDimensions(repo.dimensions) },
+    repo: {
+      docs: repo.docs,
+      dimensions: sortedDimensions(repo.dimensions),
+      dimensionDocs: sortedDimensionDocs(repo.dimensionDocs),
+    },
     docTypes,
     untypedDocs,
   };

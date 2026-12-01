@@ -55,6 +55,11 @@ function scope(
         ),
       ]),
     ),
+    dimensionDocs: new Map(
+      dimensions
+        .map(([name]) => [name, 1] as const)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    ),
   };
 }
 
@@ -99,6 +104,7 @@ describe("a real index", () => {
       settingsHash: HASH,
       docs: built.docs,
       properNouns: [...built.properNouns].sort(),
+      properNounForms: built.properNounForms,
       counts: built.counts,
       stats: built.stats,
       warnings: built.warnings,
@@ -193,6 +199,10 @@ describe("a hand-made index", () => {
     settingsHash: HASH,
     docs,
     properNouns: ["a", "b", "z"],
+    properNounForms: new Map([
+      ["a", "A"],
+      ["z", "Z"],
+    ]),
     counts,
     stats: {
       docs: 7,
@@ -203,6 +213,7 @@ describe("a hand-made index", () => {
       nonEnglish: 0,
       tooLarge: 1,
       missing: 1,
+      sameContent: 2,
     },
     warnings: [
       { kind: "skipped-entry", path: "l.md", reason: "symlink" },
@@ -269,6 +280,32 @@ describe("a hand-made index", () => {
     ]).toEqual([5, 2]);
   });
 
+  it("keeps properNounForms in key order", () => {
+    const parsed = roundTrip(base);
+    expect([...(parsed?.properNounForms ?? [])]).toEqual([
+      ["a", "A"],
+      ["z", "Z"],
+    ]);
+  });
+
+  it("keeps dimensionDocs and sameContent", () => {
+    const parsed = roundTrip(base);
+    expect([...(parsed?.counts.repo.dimensionDocs ?? [])]).toEqual([
+      ["alpha", 1],
+      ["words", 1],
+    ]);
+    expect(parsed?.stats.sameContent).toBe(2);
+  });
+
+  it("reads a version 1 file as no saved index", () => {
+    const data = JSON.parse(JSON.stringify(savedIndexData(base))) as Record<
+      string,
+      unknown
+    >;
+    data["version"] = 1;
+    expect(parseSavedIndex(data)).toBeUndefined();
+  });
+
   it("writes the current version", () => {
     expect(savedIndexData(base)).toMatchObject({
       version: SAVED_INDEX_VERSION,
@@ -299,6 +336,7 @@ describe("a large index", () => {
       settingsHash: HASH,
       docs,
       properNouns: [],
+      properNounForms: new Map(),
       counts: { repo: scope(0, []), docTypes: new Map(), untypedDocs: 0 },
       stats: {
         docs: 20_000,
@@ -309,6 +347,7 @@ describe("a large index", () => {
         nonEnglish: 0,
         tooLarge: 0,
         missing: 0,
+        sameContent: 0,
       },
       warnings: [],
       moreWarnings: 0,

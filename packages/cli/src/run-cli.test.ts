@@ -20,7 +20,7 @@ async function makeRepo(
 }
 
 const SUMMARY_LINE =
-  /^Indexed 7 docs from main at [0-9a-f]{7} \(prod as of 3 days ago\) in \d+\.\d s: \d+ read, \d+ reused from the cache, \d+ skipped\.\n$/;
+  /^Indexed 7 docs from main at [0-9a-f]{7} \(prod as of 3 days ago\) in \d+\.\d s: 7 read, 0 reused from the cache\.\n$/;
 
 describe("tulis index", () => {
   // Builds a real index in a worker; Ubuntu CI is about 7 times slower.

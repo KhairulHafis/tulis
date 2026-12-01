@@ -31,6 +31,13 @@ export interface AnalysedDoc {
   readonly titleHeadings: readonly TitleHeading[];
   /** countWordCase(doc) as [key, upper, lower] triples, sorted by key. */
   readonly wordCase: readonly WordCaseEntry[];
+  /**
+   * Each word key's most used written form, as [key, form, count, marked]
+   * entries sorted by key (see countWordCaseAndForms). The form's
+   * properNounKey equals the key; `marked` is the doc's uses of any marked
+   * form of the key, `lower` its lower-case uses of the key, and `marked` is at least `count` when the form is marked.
+   */
+  readonly wordForms: readonly WordFormEntry[];
   readonly problems: readonly ExtractionProblem[];
 }
 
@@ -66,5 +73,13 @@ export interface TitleHeading {
 export type WordCaseEntry = readonly [
   key: string,
   upper: number,
+  lower: number,
+];
+
+export type WordFormEntry = readonly [
+  key: string,
+  form: string,
+  count: number,
+  marked: number,
   lower: number,
 ];

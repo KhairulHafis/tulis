@@ -150,10 +150,10 @@ describe("shape.sections", () => {
     ["##   Related   topics  \n", ["related topics"]],
     [
       '## {{% heading "prerequisites" %}}\n\n## {{< heading "whatsnext" >}}\n',
-      ["prerequisites", "whatsnext"],
+      ["prerequisites", "what's next"],
     ],
     ["## {{< note >}}\n", []],
-    ["## `code` only\n", ["{code} only"]],
+    ["## `code` only\n", []],
     ["## `code`\n", []],
     ["## Step 1.\n", ["step 1"]],
     ["## Install..\n", ["install."]],
@@ -162,7 +162,7 @@ describe("shape.sections", () => {
       ["caf" + String.fromCodePoint(0xe9)],
     ],
     ["## " + "a".repeat(250) + "\n", []],
-    ['## {{% heading "prerequisites" %}} extra\n', ["{shortcode} extra"]],
+    ['## {{% heading "prerequisites" %}} extra\n', []],
     ["# T\n\n### Only H3\n", []],
   ];
   for (const [text, values] of rows) {

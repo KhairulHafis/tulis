@@ -22,6 +22,8 @@ import type {
 
 /** Most doc type rows in the table. */
 const MAX_DOC_TYPE_ROWS = 50;
+/** Most evidence links in one row cell per value (the JSON keeps more). */
+const MAX_EVIDENCE_LINKS = 3;
 const TABLE_HEADER = [
   "| Convention | Result | Share | Uses | Docs | Evidence |",
   "| --- | --- | --- | --- | --- | --- |",
@@ -42,12 +44,25 @@ function plural(n: number, noun: string): string {
   return `${formatCount(n)} ${noun}${n === 1 ? "" : "s"}`;
 }
 
-/** Whole percent, rounded down; "<1%" for a share above 0 but under 1%. */
-function formatShare(share: number): string {
+/**
+ * Whole percent, rounded to the nearest; "<1%" for a share above 0 but under
+ * 1%. A share below the threshold never shows at or above the threshold
+ * percent (0.796 with threshold 0.8 shows 79%, not 80%). Only a share of
+ * exactly 1 shows "100%"; any smaller share that would round to it shows
+ * ">99%".
+ */
+function formatShare(share: number, threshold: number): string {
   const percent = Math.min(100, Math.max(0, share * 100));
   if (percent > 0 && percent < 1) return "<1%";
   // The small allowance absorbs float noise such as 0.58 * 100 = 57.999...
-  return `${String(Math.floor(percent + 1e-9))}%`;
+  let whole = Math.round(percent + 1e-9);
+  // Only a unanimous share shows 100%.
+  if (share < 1 && whole >= 100) return ">99%";
+  if (share < threshold - 1e-9) {
+    const highestBelow = Math.ceil(threshold * 100 - 1e-9) - 1;
+    whole = Math.min(whole, highestBelow);
+  }
+  return `${String(whole)}%`;
 }
 
 function shortRef(ref: string): string {
@@ -59,16 +74,18 @@ function shortRef(ref: string): string {
 
 function evidenceLinks(value: ReportValue | undefined): string[] {
   if (value === undefined) return [];
-  return value.evidence.map((pointer) =>
-    markdownLink(
-      `${pointer.file}:${String(pointer.line)}`,
-      pointer.file,
-      pointer.line,
-    ),
-  );
+  return value.evidence
+    .slice(0, MAX_EVIDENCE_LINKS)
+    .map((pointer) =>
+      markdownLink(
+        `${pointer.file}:${String(pointer.line)}`,
+        pointer.file,
+        pointer.line,
+      ),
+    );
 }
 
-function conventionRow(dimension: ReportDimension): string {
+function conventionRow(dimension: ReportDimension, threshold: number): string {
   const [first, second] = dimension.values;
   const name = dimension.dimension;
   const winner =
@@ -83,7 +100,7 @@ function conventionRow(dimension: ReportDimension): string {
     result =
       dimension.winner === undefined
         ? "No clear convention"
-        : valueLabel(name, dimension.winner);
+        : valueLabel(name, dimension.winner, top?.spelling);
     evidence = evidenceLinks(top);
   } else if (dimension.status === "too-few-docs") {
     result = "Too few docs";
@@ -92,14 +109,15 @@ function conventionRow(dimension: ReportDimension): string {
     result = "No clear convention";
     if (shown.length > 0) {
       const parts = shown.map(
-        (v) => `${valueLabel(name, v.value)} ${formatShare(v.share)}`,
+        (v) =>
+          `${valueLabel(name, v.value, v.spelling)} ${formatShare(v.share, threshold)}`,
       );
       result += `: ${parts.join(", ")}`;
     }
     evidence = shown.flatMap((v) => evidenceLinks(v));
   }
 
-  const share = top === undefined ? "" : formatShare(top.share);
+  const share = top === undefined ? "" : formatShare(top.share, threshold);
   const uses =
     top === undefined
       ? ""
@@ -108,18 +126,25 @@ function conventionRow(dimension: ReportDimension): string {
   return `| ${[dimensionLabel(name), result, share, uses, docs, evidence.join(", ")].join(" | ")} |`;
 }
 
-function conventionTable(dimensions: readonly ReportDimension[]): string {
-  return [...TABLE_HEADER, ...dimensions.map(conventionRow)].join("\n");
+function conventionTable(
+  dimensions: readonly ReportDimension[],
+  threshold: number,
+): string {
+  return [
+    ...TABLE_HEADER,
+    ...dimensions.map((dimension) => conventionRow(dimension, threshold)),
+  ].join("\n");
 }
 
 function sectionList(
   sections: readonly CommonSection[],
   scopeDocs: number,
+  threshold: number,
 ): string {
   return sections
     .map(
       (s) =>
-        `- ${sectionLabel(s.name)}: ${formatCount(s.docs)} of ${plural(scopeDocs, "doc")} (${formatShare(s.share)})`,
+        `- ${sectionLabel(s.displayName)}: ${formatCount(s.docs)} of ${plural(scopeDocs, "doc")} (${formatShare(s.share, threshold)})`,
     )
     .join("\n");
 }
@@ -150,14 +175,34 @@ function assignedBy(
   return parts.join(", ");
 }
 
+const NO_WORD_GROUPS = "No word groups yet: they come with Tulis's seed list.";
+
 function categorySections(report: HouseStyleReport): string[] {
   const blocks: string[] = [];
+  const hasTerms = report.repo.dimensions.some(
+    (d) => categoryOf(d.dimension) === "terminology",
+  );
+  let tooFew = 0;
   for (const category of CATEGORY_ORDER) {
     const dimensions = report.repo.dimensions.filter(
       (d) => categoryOf(d.dimension) === category,
     );
-    if (dimensions.length === 0) continue;
-    blocks.push(`## ${categoryTitle(category)}`, conventionTable(dimensions));
+    const decided = dimensions.filter((d) => d.status !== "too-few-docs");
+    tooFew += dimensions.length - decided.length;
+    if (category === "terminology" && !hasTerms) {
+      blocks.push(`## ${categoryTitle(category)}`, NO_WORD_GROUPS);
+      continue;
+    }
+    if (decided.length === 0) continue;
+    blocks.push(
+      `## ${categoryTitle(category)}`,
+      conventionTable(decided, report.settings.threshold),
+    );
+  }
+  if (tooFew > 0) {
+    blocks.push(
+      `${String(tooFew)} more ${tooFew === 1 ? "check" : "checks"} had too few docs to decide. The JSON report lists them.`,
+    );
   }
   return blocks;
 }
@@ -193,16 +238,22 @@ function docTypeSections(report: HouseStyleReport): string[] {
   }
   for (const t of report.docTypes) {
     if (!t.ownCounts) continue;
-    if (t.differences.length === 0 && t.commonSections.length === 0) continue;
+    const differences = t.differences.filter(
+      (d) => d.status !== "too-few-docs",
+    );
+    if (differences.length === 0 && t.commonSections.length === 0) continue;
     blocks.push(`### ${escapeMarkdownText(t.type)}`);
-    if (t.differences.length > 0) {
+    if (differences.length > 0) {
       blocks.push(
         "Conventions that differ from the whole repo:",
-        conventionTable(t.differences),
+        conventionTable(differences, report.settings.threshold),
       );
     }
     if (t.commonSections.length > 0) {
-      blocks.push("Common sections:", sectionList(t.commonSections, t.docs));
+      blocks.push(
+        "Common sections:",
+        sectionList(t.commonSections, t.docs, report.settings.threshold),
+      );
     }
   }
   return blocks;
@@ -251,7 +302,11 @@ export function renderReportMarkdown(
   if (report.repo.commonSections.length > 0) {
     blocks.push(
       "## Common sections",
-      sectionList(report.repo.commonSections, report.repo.docs),
+      sectionList(
+        report.repo.commonSections,
+        report.repo.docs,
+        report.settings.threshold,
+      ),
     );
   }
   blocks.push(...docTypeSections(report), ...notCounted(report));

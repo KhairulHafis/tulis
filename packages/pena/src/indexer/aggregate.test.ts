@@ -109,7 +109,11 @@ describe("countDocs", () => {
 
   it("gives empty counts for no docs", () => {
     const result = countDocs([]);
-    expect(result.repo).toEqual({ docs: 0, dimensions: new Map() });
+    expect(result.repo).toEqual({
+      docs: 0,
+      dimensions: new Map(),
+      dimensionDocs: new Map(),
+    });
     expect(result.docTypes.size).toBe(0);
     expect(result.untypedDocs).toBe(0);
   });
@@ -135,8 +139,102 @@ const ANALYSIS: AnalysedDoc = {
     { observation: 1, keys: ["agent", "pool"] },
   ],
   wordCase: [["kubernetes", 3, 1]],
+  wordForms: [["kubernetes", "Kubernetes", 3, 0, 0]],
   problems: [],
 };
+
+describe("dimensionDocs", () => {
+  const OTHER: DocType = { from: "frontmatter", type: "other" };
+
+  it("counts a doc once however many values it uses", () => {
+    const result = countDocs([
+      { docType: GUIDE, counts: counts({ "a.b": { x: 3, y: 1, z: 2 } }) },
+      { docType: GUIDE, counts: counts({ "a.b": { x: 1 }, "c.d": { q: 4 } }) },
+    ]);
+    expect(result.repo.dimensionDocs).toEqual(
+      new Map([
+        ["a.b", 2],
+        ["c.d", 1],
+      ]),
+    );
+    // The per-value docs add up to 4 for a.b, the distinct count is 2.
+    const values = [...(result.repo.dimensions.get("a.b")?.values() ?? [])];
+    const sum = values.reduce((a, v) => a + v.docs, 0);
+    expect(sum).toBe(4);
+  });
+
+  it("counts per doc type, and docs of type none only in the repo", () => {
+    const result = countDocs([
+      { docType: GUIDE, counts: counts({ "a.b": { x: 1, y: 1 } }) },
+      { docType: OTHER, counts: counts({ "a.b": { x: 1 }, "e.f": { w: 1 } }) },
+      { docType: OTHER, counts: counts({ "a.b": { y: 1 } }) },
+      { docType: NONE, counts: counts({ "e.f": { w: 1 } }) },
+    ]);
+    expect(result.repo.dimensionDocs).toEqual(
+      new Map([
+        ["a.b", 3],
+        ["e.f", 2],
+      ]),
+    );
+    expect(result.docTypes.get("guide")?.dimensionDocs).toEqual(
+      new Map([["a.b", 1]]),
+    );
+    expect(result.docTypes.get("other")?.dimensionDocs).toEqual(
+      new Map([
+        ["a.b", 2],
+        ["e.f", 1],
+      ]),
+    );
+  });
+
+  it("is sorted like dimensions", () => {
+    const result = countDocs([
+      { docType: GUIDE, counts: counts({ "z.x": { a: 1 }, "a.x": { a: 1 } }) },
+    ]);
+    expect([...result.repo.dimensionDocs.keys()]).toEqual(["a.x", "z.x"]);
+    expect([
+      ...(result.docTypes.get("guide")?.dimensionDocs.keys() ?? []),
+    ]).toEqual(["a.x", "z.x"]);
+  });
+
+  it("agrees with dimensions after heading case is settled", () => {
+    const summary = summariseAnalysis(ANALYSIS);
+    // With these proper nouns the pending h1 title is dropped; h2plus stays.
+    const dropped = settleCounts(summary, new Set(["kubernetes"]));
+    const kept = settleCounts(summary, new Set());
+    const result = countDocs([
+      { docType: GUIDE, counts: dropped },
+      { docType: GUIDE, counts: kept },
+    ]);
+    const repo = result.repo;
+    expect(repo.dimensionDocs.get("heading.case.h1")).toBe(1);
+    expect(repo.dimensionDocs.get("heading.case.h2plus")).toBe(2);
+    expect(repo.dimensionDocs.get("term.x")).toBe(2);
+    expect([...repo.dimensionDocs.keys()]).toEqual([...repo.dimensions.keys()]);
+    for (const [dimension, values] of repo.dimensions) {
+      const docs = repo.dimensionDocs.get(dimension) ?? 0;
+      const sum = [...values.values()].reduce((a, v) => a + v.docs, 0);
+      const most = Math.max(...[...values.values()].map((v) => v.docs));
+      expect(docs).toBeGreaterThanOrEqual(most);
+      expect(docs).toBeLessThanOrEqual(sum);
+    }
+  });
+
+  it("drops a dimension whose only observation is a dropped title heading", () => {
+    const only: AnalysedDoc = {
+      ...ANALYSIS,
+      observations: [observation("heading.case.h1", "title")],
+      titleHeadings: [{ observation: 0, keys: ["kubernetes"] }],
+    };
+    const settled = settleCounts(
+      summariseAnalysis(only),
+      new Set(["kubernetes"]),
+    );
+    const result = countDocs([{ docType: GUIDE, counts: settled }]);
+    expect(result.repo.dimensions.size).toBe(0);
+    expect(result.repo.dimensionDocs.size).toBe(0);
+  });
+});
 
 describe("summariseAnalysis and settleCounts", () => {
   it("sets pending title headings aside and counts the rest", () => {

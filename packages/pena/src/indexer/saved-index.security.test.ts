@@ -28,12 +28,17 @@ const GOOD: SavedIndex = {
     },
   ],
   properNouns: ["alpha", "beta"],
+  properNounForms: new Map([["alpha", "Alpha"]]),
   counts: {
     repo: {
       docs: 1,
       dimensions: new Map([
         ["d1", new Map([["v1", { observations: 2, docs: 1 }]])],
         ["d2", new Map()],
+      ]),
+      dimensionDocs: new Map([
+        ["d1", 1],
+        ["d2", 1],
       ]),
     },
     docTypes: new Map([
@@ -42,6 +47,7 @@ const GOOD: SavedIndex = {
         {
           docs: 1,
           dimensions: new Map(),
+          dimensionDocs: new Map(),
           assignedBy: { frontmatter: 0, folder: 0, rules: new Map([[0, 1]]) },
         },
       ],
@@ -57,6 +63,7 @@ const GOOD: SavedIndex = {
     nonEnglish: 0,
     tooLarge: 0,
     missing: 0,
+    sameContent: 0,
   },
   warnings: [
     {
@@ -108,8 +115,9 @@ describe("parseSavedIndex control", () => {
 
 describe("top level", () => {
   it("refuses a wrong version", () => {
-    refused(["version"], 2);
-    refused(["version"], "1");
+    refused(["version"], 1);
+    refused(["version"], 3);
+    refused(["version"], "2");
     refused(["version"], undefined);
   });
 
@@ -212,6 +220,7 @@ describe("numbers", () => {
   const places: (string | number)[][] = [
     ["stats", "docs"],
     ["stats", "missing"],
+    ["stats", "sameContent"],
     ["moreWarnings"],
     ["counts", "untypedDocs"],
     ["counts", "repo", "docs"],
@@ -318,6 +327,150 @@ describe("proper nouns", () => {
   it("refuses a non-string noun or a non-list", () => {
     refused(["properNouns"], [1]);
     refused(["properNouns"], "alpha");
+  });
+});
+
+describe("properNounForms", () => {
+  const place = ["properNounForms"];
+
+  it("accepts sorted forms that are not in properNouns", () => {
+    const data = good();
+    set(data, place, [
+      ["alpha", "Alpha"],
+      ["ssh", "SSH"],
+    ]);
+    expect(parseSavedIndex(data)).toBeDefined();
+  });
+
+  it("refuses unsorted and repeated keys", () => {
+    refused(place, [
+      ["ssh", "SSH"],
+      ["alpha", "Alpha"],
+    ]);
+    refused(place, [
+      ["ssh", "SSH"],
+      ["ssh", "SSH"],
+    ]);
+  });
+
+  it("refuses a form that does not map back to its key", () => {
+    refused(place, [["ssh", "Ssl"]]);
+  });
+
+  it("refuses an empty, too long or non-string form or key", () => {
+    refused(place, [["ssh", ""]]);
+    refused(place, [["", ""]]);
+    const long = "S" + "s".repeat(100);
+    refused(place, [[long.toLowerCase(), long]]);
+    refused(place, [["ssh", 5]]);
+    refused(place, [[5, "SSH"]]);
+  });
+
+  it("refuses a control character in the form", () => {
+    refused(place, [["ssh", "SSH\n"]]);
+    // The key matches the form, so only the control character check refuses it.
+    refused(place, [["ssh\n", "SSH\n"]]);
+  });
+
+  it("refuses more than MAX_PROPER_NOUNS entries", () => {
+    const entries = Array.from({ length: 10_001 }, (_, i) => {
+      const key = "k" + String(i).padStart(6, "0");
+      return [key, key];
+    });
+    refused(place, entries);
+    const data = good();
+    set(data, place, entries.slice(0, 10_000));
+    expect(parseSavedIndex(data)).toBeDefined();
+  });
+
+  it("refuses a wrong shape", () => {
+    refused(place, { ssh: "SSH" });
+    refused(place, [["ssh"]]);
+    refused(place, [["ssh", "SSH", 1]]);
+    const data = good();
+    delete data["properNounForms"];
+    expect(parseSavedIndex(data)).toBeUndefined();
+  });
+});
+
+describe("dimensionDocs", () => {
+  const places: (string | number)[][] = [
+    ["counts", "repo", "dimensionDocs"],
+    ["counts", "docTypes", 0, 1, "dimensionDocs"],
+  ];
+
+  it("accepts a sorted map of positive integers", () => {
+    const data = good();
+    set(
+      data,
+      ["counts", "repo", "dimensionDocs"],
+      [
+        ["d1", 1],
+        ["d2", 1],
+      ],
+    );
+    expect(parseSavedIndex(data)).toBeDefined();
+  });
+
+  it("refuses an unsorted map", () => {
+    refused(places[0] ?? [], [
+      ["d2", 1],
+      ["d1", 1],
+    ]);
+  });
+
+  it("refuses zero, negative, fractional and unsafe counts", () => {
+    for (const bad of [0, -1, 1.5, "1", null, Number.MAX_SAFE_INTEGER + 1]) {
+      refused(places[0] ?? [], [
+        ["d1", bad],
+        ["d2", 1],
+      ]);
+    }
+  });
+
+  it("refuses a count above the docs of the scope", () => {
+    refused(places[0] ?? [], [
+      ["d1", 2],
+      ["d2", 1],
+    ]);
+  });
+
+  it("refuses an extra key, a missing key and a duplicate key", () => {
+    refused(places[0] ?? [], [
+      ["d1", 1],
+      ["d2", 1],
+      ["d3", 1],
+    ]);
+    refused(places[0] ?? [], [["d1", 1]]);
+    refused(places[0] ?? [], [
+      ["d1", 1],
+      ["d1", 1],
+    ]);
+    // The right number of keys, but one is not a dimension of the scope.
+    refused(places[0] ?? [], [
+      ["d1", 1],
+      ["d3", 1],
+    ]);
+  });
+
+  it("refuses a doc type scope with an extra key", () => {
+    refused(places[1] ?? [], [["d1", 1]]);
+  });
+
+  it("refuses a wrong shape or a missing field", () => {
+    refused(places[0] ?? [], { d1: 1, d2: 1 });
+    refused(places[0] ?? [], [["d1"], ["d2", 1]]);
+    refused(places[0] ?? [], [
+      ["d1", 1, 1],
+      ["d2", 1],
+    ]);
+    const data = good();
+    const repo = (data["counts"] as Record<string, Record<string, unknown>>)[
+      "repo"
+    ];
+    if (repo === undefined) throw new Error("no repo");
+    delete repo["dimensionDocs"];
+    expect(parseSavedIndex(data)).toBeUndefined();
   });
 });
 
