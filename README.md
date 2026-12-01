@@ -2,7 +2,7 @@
 
 **Keep new docs in your team's house style, using the docs you've already shipped.**
 
-*Tulis* means "write" in Malay.
+_Tulis_ means "write" in Malay.
 
 Every documentation team has a house style, even if nobody wrote it all down: "log in" or "login", sentence case or title case headings, how steps are numbered, how notes are written. Over time, new pages drift away from it. Tulis spots that drift.
 
@@ -18,12 +18,12 @@ Tulis is not a linter. You don't write rules: your own docs are the rules. Two t
 
 Run `tulis report` in your docs repo to get a house style report:
 
-| Convention | Result | Share | Uses |
-| --- | --- | --- | --- |
-| Heading end punctuation | No punctuation | >99% | 40,923 of 40,927 |
-| Step numbering | All ones (`1. 1. 1.`) | 100% | 7,154 of 7,154 |
-| Note syntax | GitHub alert (`> [!note]`) | 99% | 3,395 of 3,428 |
-| Page title case | No clear convention: Title case 63%, Sentence case 37% | 63% | 463 of 737 |
+| Convention              | Result                                                 | Share | Uses             |
+| ----------------------- | ------------------------------------------------------ | ----- | ---------------- |
+| Heading end punctuation | No punctuation                                         | >99%  | 40,923 of 40,927 |
+| Step numbering          | All ones (`1. 1. 1.`)                                  | 100%  | 7,154 of 7,154   |
+| Note syntax             | GitHub alert (`> [!note]`)                             | 99%   | 3,395 of 3,428   |
+| Page title case         | No clear convention: Title case 63%, Sentence case 37% | 63%   | 463 of 737       |
 
 (Rows taken from Tulis's reports on the GitLab and Kubernetes docs.) The report also lists the sections most pages of each doc type share, such as "Prerequisites" or "What's next".
 
