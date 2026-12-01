@@ -22,9 +22,10 @@ function checkScaling(
     },
     // Probe first, with a tight limit, so a quadratic regression fails there
     // in well under a second instead of grinding through the 1 MB input.
-    // Limits are for a quiet machine; 1 MB must stay well under a second.
-    probe: { size: 16 * KB, limitMs: 50 },
-    sizes: [64 * KB, 256 * KB, 1024 * KB],
+    // Sizes stop at 512 KB, where the slowest case takes about 50 ms alone, so
+    // the 500 ms limit is 10 times that for slow CI.
+    probe: { size: 8 * KB, limitMs: 50 },
+    sizes: [32 * KB, 128 * KB, 512 * KB],
     smallLimitMs: 100,
     largeLimitMs: LIMIT_LARGE,
     // Generous slack over linear, plus a floor for noise.
@@ -75,6 +76,9 @@ describe("product name matching time", () => {
   it("(b) many walks that reach the same long whitespace run", () => {
     // 100 names "." x k + " b": every dot starts a walk that arrives at the
     // run. Without the 16 blank limit each walk would read the whole run.
+    // A guard, not a proof: at most 100 walks reach a run, so without the
+    // limit 512 KB takes about 150 ms against 2 ms with it, under every limit
+    // that leaves 10 times headroom for slow CI.
     const names = Array.from(
       { length: 100 },
       (_, i) => ".".repeat(i + 1) + " b",

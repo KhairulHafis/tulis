@@ -207,6 +207,10 @@ describe("what the result holds", () => {
     }
     expect(JSON.stringify(pointers)).not.toContain("Zebra");
     expect(JSON.stringify(pointers)).not.toContain("log in");
-    expect(Object.keys(evidence).sort()).toEqual(["get", "unavailableDocs"]);
+    expect(Object.keys(evidence).sort()).toEqual([
+      "get",
+      "getSpelling",
+      "unavailableDocs",
+    ]);
   });
 });

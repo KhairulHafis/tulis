@@ -44,6 +44,12 @@ export interface ReportValue {
   readonly share: number;
   /** In path order; empty until evidence is attached, and for values that get none. */
   readonly evidence: readonly EvidencePointer[];
+  /**
+   * For the note syntaxes github-alert, hugo-shortcode and directive: the
+   * marker as the repo writes it (for example `> [!note]`), read from the
+   * first evidence pointer. Undefined otherwise. Markdown only.
+   */
+  readonly spelling: string | undefined;
 }
 
 export interface ReportDimension {
@@ -53,6 +59,8 @@ export interface ReportDimension {
   readonly winner: string | undefined;
   /** Observations across every value, including those not listed. */
   readonly totalObservations: number;
+  /** Distinct docs with any observation in this dimension. */
+  readonly docs: number;
   /** Most observations first, then most docs, then value name; at most MAX_VALUES_SHOWN. */
   readonly values: readonly ReportValue[];
   /** Values left out past MAX_VALUES_SHOWN, and their observations. */
@@ -63,6 +71,11 @@ export interface ReportDimension {
 export interface CommonSection {
   /** The H2 name as the extractor recorded it (lower case). */
   readonly name: string;
+  /**
+   * The name as shown: proper noun capitals restored and the first letter
+   * upper case. A `{{% heading "key" %}}` name is kept as is.
+   */
+  readonly displayName: string;
   readonly docs: number;
   /** docs / the scope's docs, 0 to 1. */
   readonly share: number;
@@ -159,8 +172,10 @@ export interface EvidenceRequest {
 }
 
 export interface CollectedEvidence {
-  /** Up to MAX_EVIDENCE_PER_VALUE pointers, from distinct docs in path order; empty when none were found or the request was not collected. */
+  /** Up to MAX_EVIDENCE_PER_VALUE pointers from distinct docs, spread over folders first (one doc per folder, then the rest), in the order picked; empty when none were found or the request was not collected. */
   get(request: EvidenceRequest): readonly EvidencePointer[];
+  /** The note marker as written at the first pointer (see ReportValue.spelling); undefined when not asked for or not readable. */
+  getSpelling(request: EvidenceRequest): string | undefined;
   /** Analysed doc paths whose stored analysis was missing or unreadable. */
   readonly unavailableDocs: number;
 }

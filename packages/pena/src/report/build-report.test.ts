@@ -23,6 +23,7 @@ import type {
   CollectedEvidence,
   EvidenceRequest,
   HouseStyleReport,
+  ReportDimension,
 } from "./report-model.js";
 
 const COMMITTED_AT = "2026-11-26T14:03:11+01:00";
@@ -38,11 +39,35 @@ function counts(entries: Record<string, number>): Map<string, ValueCount> {
   );
 }
 
+/** Distinct docs per dimension; by default the sum of the values' docs. */
 function scope(
   docs: number,
   dimensions: Record<string, Map<string, ValueCount>>,
+  dimensionDocs: Record<string, number> = {},
 ): ScopeCounts {
-  return { docs, dimensions: new Map(Object.entries(dimensions)) };
+  const distinct = new Map<string, number>();
+  for (const [name, values] of Object.entries(dimensions)) {
+    let sum = 0;
+    for (const count of values.values()) sum += count.docs;
+    distinct.set(name, dimensionDocs[name] ?? sum);
+  }
+  return {
+    docs,
+    dimensions: new Map(Object.entries(dimensions)),
+    dimensionDocs: distinct,
+  };
+}
+
+/** decideDimension with the distinct doc count defaulting to the sum of value docs. */
+function decide(
+  dimension: string,
+  values: ReadonlyMap<string, ValueCount>,
+  settings: { threshold: number; minDocs: number },
+  dimensionDocs?: number,
+): ReportDimension {
+  let sum = 0;
+  for (const count of values.values()) sum += count.docs;
+  return decideDimension(dimension, values, settings, dimensionDocs ?? sum);
 }
 
 function docType(
@@ -65,6 +90,7 @@ function makeIndex(
   repo: ScopeCounts,
   docTypes: Record<string, DocTypeCounts> = {},
   untypedDocs = 0,
+  properNounForms: ReadonlyMap<string, string> = new Map(),
 ): BuiltIndex {
   const indexCounts: IndexCounts = {
     repo,
@@ -81,7 +107,8 @@ function makeIndex(
     },
     cacheRebuilt: false,
     docs: [],
-    properNouns: new Set(),
+    properNouns: new Set(properNounForms.keys()),
+    properNounForms,
     counts: indexCounts,
     stats: {
       docs: 40,
@@ -92,6 +119,7 @@ function makeIndex(
       nonEnglish: 2,
       tooLarge: 3,
       missing: 4,
+      sameContent: 0,
     },
     warnings: [],
     moreWarnings: 0,
@@ -110,19 +138,19 @@ describe("decideDimension", () => {
       ["a", { observations: 4, docs: 5 }],
       ["b", { observations: 1, docs: 1 }],
     ]);
-    const result = decideDimension("d", values, SETTINGS);
+    const result = decide("d", values, SETTINGS);
     expect(result.status).toBe("convention");
     expect(result.winner).toBe("a");
   });
 
   it("is not a convention just below the threshold", () => {
-    const result = decideDimension("d", counts({ a: 79, b: 21 }), SETTINGS);
+    const result = decide("d", counts({ a: 79, b: 21 }), SETTINGS);
     expect(result.status).toBe("no-clear-convention");
     expect(result.winner).toBeUndefined();
   });
 
   it("absorbs float error at the boundary", () => {
-    const result = decideDimension("d", counts({ a: 7, b: 3 }), {
+    const result = decide("d", counts({ a: 7, b: 3 }), {
       threshold: 0.7,
       minDocs: 5,
     });
@@ -136,10 +164,8 @@ describe("decideDimension", () => {
     ]);
     const within = { threshold: 0.8 + 5e-10, minDocs: 5 };
     const beyond = { threshold: 0.8 + 2e-9, minDocs: 5 };
-    expect(decideDimension("d", values, within).status).toBe("convention");
-    expect(decideDimension("d", values, beyond).status).toBe(
-      "no-clear-convention",
-    );
+    expect(decide("d", values, within).status).toBe("convention");
+    expect(decide("d", values, beyond).status).toBe("no-clear-convention");
   });
 
   it("calls equal observations a tie even when the docs differ", () => {
@@ -147,7 +173,7 @@ describe("decideDimension", () => {
       ["a", { observations: 5, docs: 6 }],
       ["b", { observations: 5, docs: 2 }],
     ]);
-    const result = decideDimension("d", values, {
+    const result = decide("d", values, {
       threshold: 0.5,
       minDocs: 5,
     });
@@ -166,7 +192,7 @@ describe("decideDimension", () => {
       const values = new Map<string, ValueCount>(
         order.map((name) => [name, { observations: 2, docs: 2 }]),
       );
-      const result = decideDimension("d", values, SETTINGS);
+      const result = decide("d", values, SETTINGS);
       expect(result.values.map((v) => v.value)).toEqual(["a", "b", "c", "d"]);
     }
   });
@@ -175,14 +201,14 @@ describe("decideDimension", () => {
     const values = new Map<string, ValueCount>([
       ["a", { observations: 0, docs: 6 }],
     ]);
-    const result = decideDimension("d", values, SETTINGS);
+    const result = decide("d", values, SETTINGS);
     expect(result.totalObservations).toBe(0);
     expect(result.values[0]?.share).toBe(0);
     expect(result.status).toBe("no-clear-convention");
   });
 
   it("calls a tie at the top no clear convention", () => {
-    const result = decideDimension("d", counts({ a: 5, b: 5 }), {
+    const result = decide("d", counts({ a: 5, b: 5 }), {
       threshold: 0.5,
       minDocs: 5,
     });
@@ -195,7 +221,7 @@ describe("decideDimension", () => {
       ["a", { observations: 20, docs: 2 }],
       ["b", { observations: 1, docs: 4 }],
     ]);
-    const result = decideDimension("d", values, SETTINGS);
+    const result = decide("d", values, SETTINGS);
     expect(result.status).toBe("too-few-docs");
     expect(result.winner).toBeUndefined();
   });
@@ -205,14 +231,41 @@ describe("decideDimension", () => {
       ["a", { observations: 6, docs: 3 }],
       ["b", { observations: 5, docs: 3 }],
     ]);
-    expect(decideDimension("d", values, SETTINGS).status).toBe(
-      "no-clear-convention",
-    );
+    expect(decide("d", values, SETTINGS).status).toBe("no-clear-convention");
   });
 
   it("is too-few-docs when docs across values are below minDocs", () => {
-    const result = decideDimension("d", counts({ a: 2, b: 2 }), SETTINGS);
+    const result = decide("d", counts({ a: 2, b: 2 }), SETTINGS);
     expect(result.status).toBe("too-few-docs");
+  });
+
+  it("counts distinct docs, not docs summed over values (3 docs, 2 values each)", () => {
+    const values = new Map<string, ValueCount>([
+      ["a", { observations: 3, docs: 3 }],
+      ["b", { observations: 3, docs: 3 }],
+    ]);
+    // Summed over values this is 6 docs and "no clear convention".
+    const few = decideDimension("d", values, SETTINGS, 3);
+    expect(few.status).toBe("too-few-docs");
+    expect(few.docs).toBe(3);
+    const enough = decideDimension("d", values, SETTINGS, 5);
+    expect(enough.status).toBe("no-clear-convention");
+    expect(enough.docs).toBe(5);
+  });
+
+  it("still needs the winner in minDocs docs", () => {
+    const values = new Map<string, ValueCount>([
+      ["a", { observations: 20, docs: 2 }],
+      ["b", { observations: 1, docs: 4 }],
+    ]);
+    expect(decideDimension("d", values, SETTINGS, 5).status).toBe(
+      "too-few-docs",
+    );
+    const wins = new Map<string, ValueCount>([
+      ["a", { observations: 20, docs: 5 }],
+      ["b", { observations: 1, docs: 1 }],
+    ]);
+    expect(decideDimension("d", wins, SETTINGS, 5).winner).toBe("a");
   });
 
   it("sorts by observations, then docs, then name", () => {
@@ -222,7 +275,7 @@ describe("decideDimension", () => {
       ["a", { observations: 3, docs: 2 }],
       ["top", { observations: 9, docs: 1 }],
     ]);
-    const result = decideDimension("d", values, SETTINGS);
+    const result = decide("d", values, SETTINGS);
     expect(result.values.map((v) => v.value)).toEqual(["top", "z", "a", "b"]);
     expect(result.totalObservations).toBe(18);
     expect(result.values[0]?.share).toBe(0.5);
@@ -233,7 +286,7 @@ describe("decideDimension", () => {
     for (let i = 0; i < MAX_VALUES_SHOWN + 3; i++) {
       entries[`v${String(100 - i)}`] = 100 - i;
     }
-    const result = decideDimension("d", counts(entries), SETTINGS);
+    const result = decide("d", counts(entries), SETTINGS);
     expect(result.values).toHaveLength(MAX_VALUES_SHOWN);
     expect(result.otherValues).toBe(3);
     expect(result.otherObservations).toBe(
@@ -246,13 +299,90 @@ describe("decideDimension", () => {
   });
 
   it("handles an empty value map", () => {
-    const result = decideDimension("d", new Map(), SETTINGS);
+    const result = decide("d", new Map(), SETTINGS);
     expect(result.status).toBe("too-few-docs");
     expect(result.values).toEqual([]);
   });
 });
 
 describe("buildHouseStyleReport", () => {
+  it("takes each dimension's distinct docs from the scope counts", () => {
+    const index = makeIndex(
+      scope(10, { a: counts({ x: 3, y: 3 }), b: counts({ x: 5 }) }, { a: 4 }),
+      { t: docType(6, { c: counts({ x: 3, y: 3 }) }) },
+    );
+    const report = buildHouseStyleReport(index, config(), COMMITTED_AT);
+    const a = report.repo.dimensions.find((d) => d.dimension === "a");
+    expect(a?.docs).toBe(4);
+    expect(a?.status).toBe("too-few-docs");
+    expect(report.repo.dimensions.find((d) => d.dimension === "b")?.docs).toBe(
+      5,
+    );
+    const missing = makeIndex({
+      docs: 10,
+      dimensions: new Map([["a", counts({ x: 9 })]]),
+      dimensionDocs: new Map(),
+    });
+    const none = buildHouseStyleReport(missing, config(), COMMITTED_AT);
+    expect(none.repo.dimensions[0]?.docs).toBe(0);
+    expect(none.repo.dimensions[0]?.status).toBe("too-few-docs");
+  });
+
+  it("gives common sections a display name with proper noun capitals", () => {
+    const forms = new Map([
+      ["gitlab", "GitLab"],
+      ["ssh", "SSH"],
+    ]);
+    const index = makeIndex(
+      scope(10, {
+        [SECTIONS_DIMENSION]: counts({
+          "gitlab runner": 9,
+          "use ssh keys": 8,
+          "(ssh)": 7,
+          "what's next": 6,
+          "gitlab's api": 5,
+          "gitlab\u2019s api": 5,
+          "plain words": 5,
+          'x {{% heading "ssh" %}}': 5,
+          '{{% heading "gitlab" %}}': 10,
+        }),
+      }),
+      {},
+      0,
+      forms,
+    );
+    const sections = buildHouseStyleReport(index, config(), COMMITTED_AT).repo
+      .commonSections;
+    const display = new Map(sections.map((s) => [s.name, s.displayName]));
+    expect(display.get("gitlab runner")).toBe("GitLab runner");
+    expect(display.get("use ssh keys")).toBe("Use SSH keys");
+    // Edge punctuation stays around the form.
+    expect(display.get("(ssh)")).toBe("(SSH)");
+    expect(display.get("what's next")).toBe("What's next");
+    // properNounKey drops the possessive; the display keeps it.
+    expect(display.get("gitlab's api")).toBe("GitLab's api");
+    expect(display.get("gitlab\u2019s api")).toBe("GitLab\u2019s api");
+    expect(display.get("plain words")).toBe("Plain words");
+    // The unknown Hugo heading form is left exactly as it is.
+    expect(display.get('{{% heading "gitlab" %}}')).toBe(
+      '{{% heading "gitlab" %}}',
+    );
+  });
+
+  it("uses the display name in doc types too", () => {
+    const forms = new Map([["gitlab", "GitLab"]]);
+    const index = makeIndex(
+      scope(20, {}),
+      { t: docType(6, { [SECTIONS_DIMENSION]: counts({ "gitlab ci": 6 }) }) },
+      0,
+      forms,
+    );
+    const report = buildHouseStyleReport(index, config(), COMMITTED_AT);
+    expect(report.docTypes[0]?.commonSections[0]?.displayName).toBe(
+      "GitLab ci",
+    );
+  });
+
   it("lists dimensions by name, without sections", () => {
     const index = makeIndex(
       scope(10, {
@@ -542,12 +672,14 @@ function hand(
     status,
     winner,
     totalObservations: 10,
+    docs: 10,
     values: values.map((value) => ({
       value,
       observations: 1,
       docs: 1,
       share: 0.1,
       evidence: [],
+      spelling: undefined,
     })),
     otherValues: 0,
     otherObservations: 0,
@@ -564,7 +696,9 @@ function handReport(): HouseStyleReport {
     ...base,
     repo: {
       docs: 30,
-      commonSections: [{ name: "intro", docs: 20, share: 0.6 }],
+      commonSections: [
+        { name: "intro", displayName: "Intro", docs: 20, share: 0.6 },
+      ],
       dimensions: [
         hand("convention", "a", ["w", "x"], "w"),
         hand("no-clear-convention", "b", ["p", "q", "r"]),
@@ -617,6 +751,7 @@ describe("attachEvidence", () => {
   function collector(unavailable: number): CollectedEvidence {
     return {
       unavailableDocs: unavailable,
+      getSpelling: () => undefined,
       get(request) {
         const where =
           request.scope.kind === "repo" ? "repo" : request.scope.type;
@@ -645,6 +780,17 @@ describe("attachEvidence", () => {
     expect(typed?.values.map((v) => v.evidence.length)).toEqual([0, 1]);
     expect(typed?.values[1]?.evidence[0]?.file).toBe("guide/e/g2.md");
     expect(report.evidenceUnavailableDocs).toBe(3);
+  });
+
+  it("sets the spelling from the collector on requested values", () => {
+    const collected: CollectedEvidence = {
+      ...collector(0),
+      getSpelling: (request) =>
+        request.value === "w" ? "> [!note]" : undefined,
+    };
+    const report = attachEvidence(handReport(), collected);
+    const a = report.repo.dimensions.find((d) => d.dimension === "a");
+    expect(a?.values.map((v) => v.spelling)).toEqual(["> [!note]", undefined]);
   });
 
   it("does not change the input report", () => {

@@ -4,7 +4,9 @@ import type {
   ScopeCounts,
   ValueCount,
 } from "../indexer/aggregate.js";
+import { properNounKey } from "../headings/proper-nouns.js";
 import type { BuiltIndex } from "../indexer/build-index.js";
+import { isHeadingPlaceholder, upperFirst } from "./display-names.js";
 import {
   MAX_SECTIONS_SHOWN,
   MAX_VALUES_SHOWN,
@@ -48,19 +50,22 @@ function compareText(a: string, b: string): number {
   return a > b ? 1 : 0;
 }
 
-/** Decides whether one dimension has a convention, from its value counts. */
+/**
+ * Decides whether one dimension has a convention, from its value counts.
+ * `dimensionDocs` is the number of distinct docs with any observation in the
+ * dimension; fewer than minDocs means too few docs.
+ */
 export function decideDimension(
   dimension: string,
   values: ReadonlyMap<string, ValueCount>,
   settings: ConventionSettings,
+  dimensionDocs: number,
 ): ReportDimension {
   const sorted: SortedValue[] = [];
   let totalObservations = 0;
-  let docsSum = 0;
   for (const [value, count] of values) {
     sorted.push({ value, observations: count.observations, docs: count.docs });
     totalObservations += count.observations;
-    docsSum += count.docs;
   }
   sorted.sort(compareValues);
 
@@ -79,7 +84,7 @@ export function decideDimension(
 
   let status: ConventionStatus;
   let winner: string | undefined;
-  if (docsSum < settings.minDocs) {
+  if (dimensionDocs < settings.minDocs) {
     status = "too-few-docs";
   } else if (top !== undefined && topClear && top.docs >= settings.minDocs) {
     status = "convention";
@@ -99,6 +104,7 @@ export function decideDimension(
       share:
         totalObservations === 0 ? 0 : entry.observations / totalObservations,
       evidence: [],
+      spelling: undefined,
     }));
   let otherObservations = 0;
   for (const entry of sorted.slice(MAX_VALUES_SHOWN)) {
@@ -110,6 +116,7 @@ export function decideDimension(
     status,
     winner,
     totalObservations,
+    docs: dimensionDocs,
     values: shown,
     otherValues: Math.max(0, sorted.length - MAX_VALUES_SHOWN),
     otherObservations,
@@ -123,14 +130,66 @@ function decideScope(
   const result: ReportDimension[] = [];
   for (const [dimension, values] of counts.dimensions) {
     if (dimension === SECTIONS_DIMENSION) continue;
-    result.push(decideDimension(dimension, values, settings));
+    result.push(
+      decideDimension(
+        dimension,
+        values,
+        settings,
+        counts.dimensionDocs.get(dimension) ?? 0,
+      ),
+    );
   }
   return result.sort((a, b) => compareText(a.dimension, b.dimension));
+}
+
+const RIGHT_QUOTE_S = String.fromCodePoint(0x2019) + "s";
+
+function isAsciiPunctuation(char: string): boolean {
+  return (
+    (char >= "!" && char <= "/") ||
+    (char >= ":" && char <= "@") ||
+    (char >= "[" && char <= "`") ||
+    (char >= "{" && char <= "~")
+  );
+}
+
+/** One space-separated part: the learned form replaces the word, edge punctuation and a possessive stay. */
+function displayPart(part: string, forms: ReadonlyMap<string, string>): string {
+  let start = 0;
+  let end = part.length;
+  while (start < end && isAsciiPunctuation(part.charAt(start))) start += 1;
+  while (end > start && isAsciiPunctuation(part.charAt(end - 1))) end -= 1;
+  const rest = part.slice(start, end);
+  const form = forms.get(properNounKey(rest));
+  if (form === undefined) return part;
+  const lower = rest.toLowerCase();
+  // properNounKey drops a trailing 's, and so does the form; keep it.
+  const possessive =
+    lower.endsWith("'s") || lower.endsWith(RIGHT_QUOTE_S) ? rest.slice(-2) : "";
+  return part.slice(0, start) + form + possessive + part.slice(end);
+}
+
+/**
+ * The section name as shown: learned proper noun forms restored, then the
+ * first letter upper case. An unknown Hugo heading key is left as is.
+ */
+function sectionDisplayName(
+  name: string,
+  forms: ReadonlyMap<string, string>,
+): string {
+  if (isHeadingPlaceholder(name)) return name;
+  return upperFirst(
+    name
+      .split(" ")
+      .map((part) => displayPart(part, forms))
+      .join(" "),
+  );
 }
 
 function commonSections(
   counts: ScopeCounts,
   settings: ConventionSettings,
+  forms: ReadonlyMap<string, string>,
 ): CommonSection[] {
   const values = counts.dimensions.get(SECTIONS_DIMENSION);
   if (values === undefined || counts.docs === 0) return [];
@@ -138,7 +197,12 @@ function commonSections(
   for (const [name, count] of values) {
     const share = count.docs / counts.docs;
     if (count.docs >= settings.minDocs && share >= MIN_SECTION_SHARE) {
-      sections.push({ name, docs: count.docs, share });
+      sections.push({
+        name,
+        displayName: sectionDisplayName(name, forms),
+        docs: count.docs,
+        share,
+      });
     }
   }
   sections.sort((a, b) =>
@@ -165,6 +229,7 @@ function buildDocType(
   config: TulisConfig,
   settings: ConventionSettings,
   repoDimensions: ReadonlyMap<string, ReportDimension>,
+  forms: ReadonlyMap<string, string>,
 ): ReportDocType {
   const rules: DocTypeRuleAssignment[] = [];
   for (const [index, docs] of counts.assignedBy.rules) {
@@ -193,7 +258,7 @@ function buildDocType(
     },
     ownCounts,
     differences,
-    commonSections: ownCounts ? commonSections(counts, settings) : [],
+    commonSections: ownCounts ? commonSections(counts, settings, forms) : [],
   };
 }
 
@@ -213,7 +278,11 @@ export function buildHouseStyleReport(
   const repo: ReportScope = {
     docs: counts.repo.docs,
     dimensions: repoDimensions,
-    commonSections: commonSections(counts.repo, settings),
+    commonSections: commonSections(
+      counts.repo,
+      settings,
+      index.properNounForms,
+    ),
   };
   const repoByName = new Map<string, ReportDimension>();
   for (const dimension of repoDimensions) {
@@ -224,7 +293,14 @@ export function buildHouseStyleReport(
     a.docs !== b.docs ? b.docs - a.docs : compareText(nameA, nameB),
   );
   const docTypes = typeEntries.map(([type, typeCounts]) =>
-    buildDocType(type, typeCounts, config, settings, repoByName),
+    buildDocType(
+      type,
+      typeCounts,
+      config,
+      settings,
+      repoByName,
+      index.properNounForms,
+    ),
   );
 
   const analysedDocs = counts.repo.docs;
@@ -309,16 +385,19 @@ function withEvidence(
   const requested = new Set(requestedValues(dimension));
   return {
     ...dimension,
-    values: dimension.values.map((entry) => ({
-      ...entry,
-      evidence: requested.has(entry.value)
-        ? collected.get({
-            scope,
-            dimension: dimension.dimension,
-            value: entry.value,
-          })
-        : [],
-    })),
+    values: dimension.values.map((entry) => {
+      if (!requested.has(entry.value)) return { ...entry, evidence: [] };
+      const request: EvidenceRequest = {
+        scope,
+        dimension: dimension.dimension,
+        value: entry.value,
+      };
+      return {
+        ...entry,
+        evidence: collected.get(request),
+        spelling: collected.getSpelling(request),
+      };
+    }),
   };
 }
 

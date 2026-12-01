@@ -38,6 +38,7 @@ function jsonDimension(dimension: ReportDimension): object {
     status: dimension.status,
     winner: dimension.winner ?? null,
     totalObservations: dimension.totalObservations,
+    docs: dimension.docs,
     values: dimension.values.map(jsonValue),
     otherValues: dimension.otherValues,
     otherObservations: dimension.otherObservations,
@@ -47,6 +48,7 @@ function jsonDimension(dimension: ReportDimension): object {
 function jsonSection(section: CommonSection): object {
   return {
     name: section.name,
+    displayName: section.displayName,
     docs: section.docs,
     share: round4(section.share),
   };

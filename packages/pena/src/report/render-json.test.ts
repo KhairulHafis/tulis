@@ -36,6 +36,7 @@ function report(): HouseStyleReport {
           status: "convention",
           winner: "sentence",
           totalObservations: 3,
+          docs: 7,
           values: [
             {
               value: "sentence",
@@ -43,6 +44,7 @@ function report(): HouseStyleReport {
               docs: 2,
               share: 0.666666666,
               evidence: [{ file: "docs/a.md", line: 3 }],
+              spelling: "> [!note]",
             },
             {
               value: "title",
@@ -50,6 +52,7 @@ function report(): HouseStyleReport {
               docs: 1,
               share: 0.1,
               evidence: [],
+              spelling: undefined,
             },
           ],
           otherValues: 1,
@@ -60,12 +63,20 @@ function report(): HouseStyleReport {
           status: "too-few-docs",
           winner: undefined,
           totalObservations: 0,
+          docs: 0,
           values: [],
           otherValues: 0,
           otherObservations: 0,
         },
       ],
-      commonSections: [{ name: "prerequisites", docs: 61, share: 0.064345 }],
+      commonSections: [
+        {
+          name: "prerequisites",
+          displayName: "Prerequisites",
+          docs: 61,
+          share: 0.064345,
+        },
+      ],
     },
     docTypes: [
       {
@@ -78,123 +89,140 @@ function report(): HouseStyleReport {
         },
         ownCounts: true,
         differences: [],
-        commonSections: [{ name: "objectives", docs: 12, share: 0.5 }],
+        commonSections: [
+          {
+            name: "objectives",
+            displayName: "Objectives",
+            docs: 12,
+            share: 0.5,
+          },
+        ],
       },
     ],
   };
 }
 
 describe("renderReportJson", () => {
+  it("leaves the note spelling out", () => {
+    const json = renderReportJson(report(), { tulisVersion: "1.2.3" });
+    expect(json).not.toContain("spelling");
+    expect(json).not.toContain("[!note]");
+  });
+
   it("writes the exact layout", () => {
     expect(renderReportJson(report(), { tulisVersion: "1.2.3" }))
       .toMatchInlineSnapshot(`
-      "{
-        "schemaVersion": 1,
-        "tulisVersion": "1.2.3",
-        "kind": "house-style-report",
-        "prodBranch": "main",
-        "prodRef": "refs/remotes/origin/main",
-        "prodCommit": "0123456789abcdef0123456789abcdef01234567",
-        "prodCommitDate": "2026-11-26T14:03:11+01:00",
-        "settings": {
-          "threshold": 0.8,
-          "minDocs": 5,
-          "docTypeMinDocs": 5,
-          "frontmatterKey": null
-        },
-        "totals": {
-          "listedDocs": 1500,
-          "analysedDocs": 1200,
-          "skipped": 3,
-          "nonEnglish": 200,
-          "tooLarge": 1,
-          "missing": 2,
-          "untypedDocs": 40
-        },
-        "tooFewDocs": null,
-        "conventionCount": 2,
-        "evidenceUnavailableDocs": 4,
-        "repo": {
-          "docs": 948,
-          "dimensions": [
-            {
-              "dimension": "heading.case.h1",
-              "status": "convention",
-              "winner": "sentence",
-              "totalObservations": 3,
-              "values": [
-                {
-                  "value": "sentence",
-                  "observations": 2,
-                  "docs": 2,
-                  "share": 0.6667,
-                  "evidence": [
-                    {
-                      "file": "docs/a.md",
-                      "line": 3
-                    }
-                  ]
-                },
-                {
-                  "value": "title",
-                  "observations": 1,
-                  "docs": 1,
-                  "share": 0.1,
-                  "evidence": []
-                }
-              ],
-              "otherValues": 1,
-              "otherObservations": 5
-            },
-            {
-              "dimension": "shape.intro",
-              "status": "too-few-docs",
-              "winner": null,
-              "totalObservations": 0,
-              "values": [],
-              "otherValues": 0,
-              "otherObservations": 0
-            }
-          ],
-          "commonSections": [
-            {
-              "name": "prerequisites",
-              "docs": 61,
-              "share": 0.0643
-            }
-          ]
-        },
-        "docTypes": [
-          {
-            "type": "tutorial",
-            "docs": 19,
-            "assignedBy": {
-              "frontmatter": 12,
-              "folder": 3,
-              "rules": [
-                {
-                  "rule": 1,
-                  "include": [
-                    "docs/api/**"
-                  ],
-                  "docs": 4
-                }
-              ]
-            },
-            "ownCounts": true,
-            "differences": [],
+        "{
+          "schemaVersion": 1,
+          "tulisVersion": "1.2.3",
+          "kind": "house-style-report",
+          "prodBranch": "main",
+          "prodRef": "refs/remotes/origin/main",
+          "prodCommit": "0123456789abcdef0123456789abcdef01234567",
+          "prodCommitDate": "2026-11-26T14:03:11+01:00",
+          "settings": {
+            "threshold": 0.8,
+            "minDocs": 5,
+            "docTypeMinDocs": 5,
+            "frontmatterKey": null
+          },
+          "totals": {
+            "listedDocs": 1500,
+            "analysedDocs": 1200,
+            "skipped": 3,
+            "nonEnglish": 200,
+            "tooLarge": 1,
+            "missing": 2,
+            "untypedDocs": 40
+          },
+          "tooFewDocs": null,
+          "conventionCount": 2,
+          "evidenceUnavailableDocs": 4,
+          "repo": {
+            "docs": 948,
+            "dimensions": [
+              {
+                "dimension": "heading.case.h1",
+                "status": "convention",
+                "winner": "sentence",
+                "totalObservations": 3,
+                "docs": 7,
+                "values": [
+                  {
+                    "value": "sentence",
+                    "observations": 2,
+                    "docs": 2,
+                    "share": 0.6667,
+                    "evidence": [
+                      {
+                        "file": "docs/a.md",
+                        "line": 3
+                      }
+                    ]
+                  },
+                  {
+                    "value": "title",
+                    "observations": 1,
+                    "docs": 1,
+                    "share": 0.1,
+                    "evidence": []
+                  }
+                ],
+                "otherValues": 1,
+                "otherObservations": 5
+              },
+              {
+                "dimension": "shape.intro",
+                "status": "too-few-docs",
+                "winner": null,
+                "totalObservations": 0,
+                "docs": 0,
+                "values": [],
+                "otherValues": 0,
+                "otherObservations": 0
+              }
+            ],
             "commonSections": [
               {
-                "name": "objectives",
-                "docs": 12,
-                "share": 0.5
+                "name": "prerequisites",
+                "displayName": "Prerequisites",
+                "docs": 61,
+                "share": 0.0643
               }
             ]
-          }
-        ]
-      }
-      "
-    `);
+          },
+          "docTypes": [
+            {
+              "type": "tutorial",
+              "docs": 19,
+              "assignedBy": {
+                "frontmatter": 12,
+                "folder": 3,
+                "rules": [
+                  {
+                    "rule": 1,
+                    "include": [
+                      "docs/api/**"
+                    ],
+                    "docs": 4
+                  }
+                ]
+              },
+              "ownCounts": true,
+              "differences": [],
+              "commonSections": [
+                {
+                  "name": "objectives",
+                  "displayName": "Objectives",
+                  "docs": 12,
+                  "share": 0.5
+                }
+              ]
+            }
+          ]
+        }
+        "
+      `);
   });
 
   it("parses back to the same numbers", () => {

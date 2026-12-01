@@ -4,6 +4,7 @@ import {
   categoryOf,
   categoryTitle,
   dimensionLabel,
+  isHeadingPlaceholder,
   sectionLabel,
   valueLabel,
 } from "./display-names.js";
@@ -52,7 +53,7 @@ describe("dimensionLabel", () => {
 
   it("labels code language groups", () => {
     expect(dimensionLabel("code.lang-name.shell")).toBe(
-      "Language name for shell",
+      "Language name for `shell`",
     );
   });
 
@@ -60,7 +61,7 @@ describe("dimensionLabel", () => {
     expect(dimensionLabel("x.<b>")).toBe("x.\\<b\\>");
     expect(dimensionLabel("term.a|b")).toBe("A\\|b");
     expect(dimensionLabel("code.lang-name.a|b")).toBe(
-      "Language name for a\\|b",
+      "Language name for `a\\|b`",
     );
     expect(dimensionLabel("__proto__")).toBe("\\_\\_proto\\_\\_");
   });
@@ -81,10 +82,36 @@ describe("valueLabel", () => {
     expect(valueLabel("ui.format", "hugo-shortcode")).toBe("Hugo ui shortcode");
   });
 
-  it("escapes values of term and language dimensions", () => {
+  it("escapes values of term dimensions", () => {
     expect(valueLabel("term.sign-in", "log in")).toBe("log in");
     expect(valueLabel("term.sign-in.verb", "[x](y)")).toBe("\\[x\\]\\(y\\)");
-    expect(valueLabel("code.lang-name.shell", "<script>")).toBe("\\<script\\>");
+  });
+
+  it("shows language names in code style", () => {
+    expect(valueLabel("code.lang-name.shell", "none")).toBe("`none`");
+    expect(valueLabel("code.lang-name.shell", "<script>")).toBe("`<script>`");
+    expect(valueLabel("code.lang-name.shell", "a|b`")).toBe("`` a\\|b` ``");
+  });
+
+  it("shows the repo's marker for note syntaxes, in a code span", () => {
+    expect(valueLabel("admonition.syntax", "github-alert", "> [!note]")).toBe(
+      "GitHub alert (`> [!note]`)",
+    );
+    expect(
+      valueLabel("admonition.syntax", "hugo-shortcode", "{{% note %}}"),
+    ).toBe("Hugo shortcode (`{{% note %}}`)");
+    expect(valueLabel("admonition.syntax", "directive", ":::note")).toBe(
+      "Directive (`:::note`)",
+    );
+    expect(valueLabel("admonition.syntax", "directive")).toBe(
+      "Directive (`:::note`)",
+    );
+    expect(valueLabel("admonition.syntax", "paragraph-label", ":::x")).toBe(
+      "Paragraph label (`**Note:**`)",
+    );
+    expect(valueLabel("heading.case.h1", "title", "> [!note]")).toBe(
+      "Title case",
+    );
   });
 
   it("shows an unknown value of a known dimension, escaped", () => {
@@ -101,23 +128,31 @@ describe("valueLabel", () => {
 });
 
 describe("sectionLabel", () => {
-  it("names the Hugo heading keys", () => {
-    expect(sectionLabel("whatsnext")).toBe("What's next");
-    expect(sectionLabel("prerequisites")).toBe("Prerequisites");
-    expect(sectionLabel("seealso")).toBe("See also");
-    expect(sectionLabel("synopsis")).toBe("Synopsis");
-    expect(sectionLabel("options")).toBe("Options");
-    expect(sectionLabel("cleanup")).toBe("Clean up");
-    expect(sectionLabel("objectives")).toBe("Objectives");
-    expect(sectionLabel("beforeyoubegin")).toBe("Before you begin");
+  it("escapes the display name", () => {
+    expect(sectionLabel("Troubleshooting")).toBe("Troubleshooting");
+    expect(sectionLabel("A|b")).toBe("A\\|b");
+    expect(sectionLabel("GitLab runner")).toBe("GitLab runner");
+    expect(sectionLabel("__proto__")).toBe("\\_\\_proto\\_\\_");
+    expect(sectionLabel("feature_gate")).toBe("feature_gate");
+    expect(sectionLabel("")).toBe("");
   });
 
-  it("upper-cases the first letter of other names and escapes them", () => {
-    expect(sectionLabel("troubleshooting")).toBe("Troubleshooting");
-    expect(sectionLabel("api keys")).toBe("Api keys");
-    expect(sectionLabel("a|b")).toBe("A\\|b");
-    expect(sectionLabel("\u00e9tapes")).toBe("\u00c9tapes");
-    expect(sectionLabel("__proto__")).toBe("\\_\\_proto\\_\\_");
-    expect(sectionLabel("")).toBe("");
+  it("shows an unknown Hugo heading key in a code span", () => {
+    expect(sectionLabel('{{% heading "odd-key" %}}')).toBe(
+      '`{{% heading "odd-key" %}}`',
+    );
+    expect(sectionLabel('{{% heading "a|b" %}}')).toBe(
+      '`{{% heading "a|b" %}}`',
+    );
+  });
+
+  it("only treats the exact placeholder form as one", () => {
+    expect(isHeadingPlaceholder('{{% heading "k" %}}')).toBe(true);
+    expect(isHeadingPlaceholder('{{% heading "" %}}')).toBe(true);
+    expect(isHeadingPlaceholder('{{% heading "k"')).toBe(false);
+    expect(isHeadingPlaceholder('{{< heading "k" >}}')).toBe(false);
+    expect(isHeadingPlaceholder('x {{% heading "k" %}}')).toBe(false);
+    expect(isHeadingPlaceholder('{{% heading " %}}')).toBe(false);
+    expect(sectionLabel('x {{% heading "k" %}}')).toBe('x {{% heading "k" %}}');
   });
 });

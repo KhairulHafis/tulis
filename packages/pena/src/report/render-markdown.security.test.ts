@@ -37,6 +37,28 @@ const HOSTILE: readonly string[] = [
   "= x",
   "snake_case*word*x_y",
   "__a__ **b** ~~c~~",
+  "a_b_c",
+  "_a_b",
+  "a_b_",
+  "_a_",
+  "a__b__c",
+  "a___b___c",
+  "__a_b__",
+  "a_*b*_c",
+  "*a_b*_c_",
+  "a_**b**_c",
+  "1_2_3",
+  "a_ b _c",
+  "a_(b)_c",
+  "a_" + String.fromCodePoint(0x4e2d) + "_" + String.fromCodePoint(0x6587),
+  String.fromCodePoint(0x4e2d) + "_" + String.fromCodePoint(0x6587) + "_",
+  "_" + String.fromCodePoint(0x4e2d) + "_" + String.fromCodePoint(0x6587),
+  "\u00e9_\u00e0_\u00fc",
+  "_\u00e9_\u00e0",
+  "a_\u00e9__b",
+  "x_" + String.fromCodePoint(0x1d400) + "_y",
+  "a_b.c_d",
+  "a_-b_",
   "a | b",
   "`",
   "*b*",
@@ -89,6 +111,7 @@ function value(name: string, file: string): ReportValue {
     docs: 2,
     share: 0.6,
     evidence: [{ file, line: 4 }],
+    spelling: undefined,
   };
 }
 
@@ -102,6 +125,7 @@ function dimension(
     status: "convention",
     winner,
     totalObservations: 5,
+    docs: 5,
     values: [value(winner, file), value(`${winner}2`, file)],
     otherValues: 0,
     otherObservations: 0,
@@ -148,7 +172,7 @@ function hostileReport(h: string): HouseStyleReport {
         dimension("code.lang-name.shell", h, file),
         noClear,
       ],
-      commonSections: [{ name: h, docs: 4, share: 0.4 }],
+      commonSections: [{ name: h, displayName: h, docs: 4, share: 0.4 }],
     },
     docTypes: [
       {
@@ -161,7 +185,7 @@ function hostileReport(h: string): HouseStyleReport {
         },
         ownCounts: true,
         differences: [dimension("heading.case.h2plus", h, file)],
-        commonSections: [{ name: h, docs: 3, share: 0.3 }],
+        commonSections: [{ name: h, displayName: h, docs: 3, share: 0.3 }],
       },
     ],
   };
@@ -269,5 +293,63 @@ describe("prototype names", () => {
     expect(renderReportMarkdown(hostileReport("__proto__"))).toContain(
       "\\_\\_proto\\_\\_",
     );
+  });
+});
+
+describe("code spans from repo text", () => {
+  function inlineCodes(report: HouseStyleReport): string[] {
+    const root = tree(renderReportMarkdown(report));
+    const found: string[] = [];
+    const bad: string[] = [];
+    visit(root, (node) => {
+      if (node.type === "inlineCode") found.push(node.value);
+      if (
+        node.type === "html" ||
+        node.type === "emphasis" ||
+        node.type === "strong"
+      )
+        bad.push(node.type);
+    });
+    expect(bad).toEqual([]);
+    return found;
+  }
+
+  it("keeps a marker with backticks, pipes and tags inside its code span", () => {
+    const spelling = "`x` | <b>*y*</b>\n# H";
+    const base = hostileReport("plain");
+    const report: HouseStyleReport = {
+      ...base,
+      repo: {
+        ...base.repo,
+        commonSections: [],
+        dimensions: [
+          {
+            ...dimension("admonition.syntax", "github-alert", "a.md"),
+            values: [{ ...value("github-alert", "a.md"), spelling }],
+            winner: "github-alert",
+          },
+        ],
+      },
+      docTypes: [],
+    };
+    expect(inlineCodes(report)).toContain("`x` | <b>*y*</b> # H");
+  });
+
+  it("keeps an unknown heading key and a language name in code spans", () => {
+    const key = '{{% heading "a`b|c" %}}';
+    const base = hostileReport("plain");
+    const report: HouseStyleReport = {
+      ...base,
+      repo: {
+        ...base.repo,
+        dimensions: [dimension("code.lang-name.x`y", "a`|b", "a.md")],
+        commonSections: [{ name: key, displayName: key, docs: 5, share: 0.5 }],
+      },
+      docTypes: [],
+    };
+    const codes = inlineCodes(report);
+    expect(codes).toContain("a`|b");
+    expect(codes).toContain("x`y");
+    expect(codes).toContain(key);
   });
 });

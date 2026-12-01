@@ -47,11 +47,12 @@ const STATS: IndexStats = {
   docs: 1727,
   blobs: 1727,
   fromCache: 7,
-  analysed: 1720,
+  analysed: 1716,
   skipped: 3,
   nonEnglish: 1,
   tooLarge: 1,
   missing: 1,
+  sameContent: 2,
 };
 
 function hasUnsafeCharacter(text: string): boolean {
@@ -137,6 +138,7 @@ function dimension(
     status,
     winner: undefined,
     totalObservations: 0,
+    docs: 0,
     values: [],
     otherValues: 0,
     otherObservations: 0,
@@ -461,19 +463,77 @@ describe("indexSummaryMessage", () => {
         elapsedMs: 11300,
       }),
     ).toBe(
-      "Indexed 1,727 docs from origin/main at 9f2c1e4 (prod as of 3 days ago) in 11.3 s: 1,720 read, 7 reused from the cache, 3 skipped.",
+      "Indexed 1,727 docs from origin/main at 9f2c1e4 (prod as of 3 days ago) in 11.3 s: 1,716 read, 7 reused from the cache, 1 too large, 1 missing, 2 with the same content as another doc. 3 of these docs were skipped.",
     );
+  });
+
+  it("matches the GitLab numbers", () => {
+    const text = indexSummaryMessage({
+      prod: PROD,
+      prodAge: "3 days ago",
+      stats: {
+        docs: 3159,
+        blobs: 3156,
+        fromCache: 0,
+        analysed: 3155,
+        skipped: 0,
+        nonEnglish: 0,
+        tooLarge: 1,
+        missing: 0,
+        sameContent: 3,
+      },
+      elapsedMs: 46700,
+    });
+    expect(text).toBe(
+      "Indexed 3,159 docs from origin/main at 9f2c1e4 (prod as of 3 days ago) in 46.7 s: 3,155 read, 0 reused from the cache, 1 too large, 3 with the same content as another doc.",
+    );
+  });
+
+  it("says one doc was skipped, and many were", () => {
+    const base = { prod: PROD, prodAge: "today", elapsedMs: 0 };
+    const stats = { ...STATS, tooLarge: 0, missing: 0, sameContent: 0 };
+    expect(
+      indexSummaryMessage({ ...base, stats: { ...stats, skipped: 1 } }),
+    ).toMatch(/cache\. 1 of these docs was skipped\.$/);
+    expect(
+      indexSummaryMessage({ ...base, stats: { ...stats, skipped: 1200 } }),
+    ).toMatch(/cache\. 1,200 of these docs were skipped\.$/);
+  });
+
+  it("shows only read and reused when there is nothing else", () => {
+    const text = indexSummaryMessage({
+      prod: PROD,
+      prodAge: "today",
+      stats: {
+        ...STATS,
+        tooLarge: 0,
+        missing: 0,
+        sameContent: 0,
+        skipped: 0,
+      },
+      elapsedMs: 0,
+    });
+    expect(text.endsWith(": 1,716 read, 7 reused from the cache.")).toBe(true);
   });
 
   it("uses the singular for one doc and a short local ref", () => {
     const text = indexSummaryMessage({
       prod: { ...PROD, ref: "refs/heads/main", source: "local" },
       prodAge: "today",
-      stats: { ...STATS, docs: 1, analysed: 1, fromCache: 0, skipped: 0 },
+      stats: {
+        ...STATS,
+        docs: 1,
+        analysed: 1,
+        fromCache: 0,
+        skipped: 0,
+        tooLarge: 0,
+        missing: 0,
+        sameContent: 0,
+      },
       elapsedMs: 40,
     });
     expect(text).toBe(
-      "Indexed 1 doc from main at 9f2c1e4 (prod as of today) in 0.0 s: 1 read, 0 reused from the cache, 0 skipped.",
+      "Indexed 1 doc from main at 9f2c1e4 (prod as of today) in 0.0 s: 1 read, 0 reused from the cache.",
     );
   });
 
@@ -515,7 +575,7 @@ describe("refreshMessage", () => {
 
   it("describes a full build", () => {
     expect(refreshMessage("full", STATS)).toBe(
-      "Built the index: 1,720 docs read, 7 reused from the cache.",
+      "Built the index: 1,716 docs read, 7 reused from the cache.",
     );
     expect(refreshMessage("full", { ...STATS, analysed: 1 })).toContain(
       "1 doc read,",
