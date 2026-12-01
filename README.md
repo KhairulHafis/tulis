@@ -1,3 +1,50 @@
-# tulis
+# Tulis
 
-A style-drift checker for Technical Writers.
+**Keep new docs in your team's house style, using the docs you've already shipped.**
+
+*Tulis* means "write" in Malay.
+
+Every documentation team has a house style, even if nobody wrote it all down: "log in" or "login", sentence case or title case headings, how steps are numbered, how notes are written. Over time, new pages drift away from it. Tulis spots that drift.
+
+## How it works
+
+1. **It learns your style from your docs.** Tulis reads the Markdown docs on your main branch and counts how your team writes things.
+2. **It only calls something a convention when the docs agree.** By default, one way of writing must win at least 80% of uses across at least 5 docs. Otherwise Tulis says there's no clear convention instead of guessing.
+3. **It shows its proof.** Every convention comes with the numbers and links to real lines in your docs, so you can see exactly why.
+
+Tulis is not a linter. You don't write rules: your own docs are the rules. Two teams can get opposite advice from Tulis, and both are right for their docs.
+
+## What it looks like
+
+Run `tulis report` in your docs repo to get a house style report:
+
+| Convention | Result | Share | Uses |
+| --- | --- | --- | --- |
+| Heading end punctuation | No punctuation | >99% | 40,923 of 40,927 |
+| Step numbering | All ones (`1. 1. 1.`) | 100% | 7,154 of 7,154 |
+| Note syntax | GitHub alert (`> [!note]`) | 99% | 3,395 of 3,428 |
+| Page title case | No clear convention: Title case 63%, Sentence case 37% | 63% | 463 of 737 |
+
+(Rows taken from Tulis's reports on the GitLab and Kubernetes docs.) The report also lists the sections most pages of each doc type share, such as "Prerequisites" or "What's next".
+
+## Private by design
+
+- Runs on your own machine, reading your local git checkout.
+- No server, no account, no network calls. Your docs never leave your computer.
+- No AI: Tulis counts and compares, so the same docs always give the same answer.
+
+## Status
+
+Tulis is in early development and free to use.
+
+- **Works now:** `tulis index` and `tulis report`, tested on the Kubernetes and GitLab docs.
+- **Coming next:** checking a single page against your house style, with suggestions you can accept or dismiss.
+- **Later:** a VS Code extension, so writers see drift as they write.
+
+Tulis isn't published to npm yet. Watch this repo for the first release.
+
+Supports Markdown and MDX docs in English.
+
+## Licence
+
+[MIT](LICENSE)
