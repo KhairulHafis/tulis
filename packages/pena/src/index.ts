@@ -493,6 +493,22 @@ export type {
   CountsScope,
   RepoFallbackReason,
 } from "./checker/check-model.js";
+export { collectCheckEvidence } from "./checker/collect-check-evidence.js";
+export type { CollectCheckEvidenceOptions } from "./checker/collect-check-evidence.js";
+export { evidenceRequestsFor } from "./checker/pick-evidence.js";
+export {
+  readLastChangedDates,
+  DEFAULT_LAST_CHANGED_TIME_LIMIT_MS,
+  DEFAULT_LAST_CHANGED_MAX_COMMITS,
+} from "./git/last-changed.js";
+export type { ReadLastChangedOptions } from "./git/last-changed.js";
+export { MAX_CHECK_EVIDENCE } from "./checker/evidence-model.js";
+export type {
+  CheckEvidence,
+  CheckEvidenceRequest,
+  EvidenceLine,
+  LastChangedDates,
+} from "./checker/evidence-model.js";
 export { createHouseStyleReport } from "./report/create-report.js";
 export type { CreateReportOptions } from "./report/create-report.js";
 export {
