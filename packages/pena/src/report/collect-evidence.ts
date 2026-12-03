@@ -1,17 +1,16 @@
-import { readBlobEntry } from "../cache/blob-entries.js";
 import { createCacheKey } from "../cache/cache-key.js";
 import { findCacheLocation } from "../cache/cache-location.js";
 import { openCache } from "../cache/open-cache.js";
+import { storedLineKey, type StoredLines } from "../checker/evidence-model.js";
 import type { VariantGroup } from "../config/variants-types.js";
 import { openBlobReader, type BlobReader } from "../git/blob-reader.js";
 import type { GitRunner } from "../git/git-runner.js";
-import { parseDocAnalysis } from "../indexer/analysis-entry.js";
 import {
   runLimited,
   type BuiltIndex,
   type IndexedDoc,
 } from "../indexer/build-index.js";
-import { settleHeadingCase } from "../indexer/settle-heading-case.js";
+import { readStoredLines } from "../indexer/read-stored-lines.js";
 import {
   MAX_EVIDENCE_PER_VALUE,
   type CollectedEvidence,
@@ -46,9 +45,7 @@ function requestKey(request: EvidenceRequest): string {
   ]);
 }
 
-function valueKey(dimension: string, value: string): string {
-  return JSON.stringify([dimension, value]);
-}
+const valueKey = storedLineKey;
 
 function matchesScope(doc: IndexedDoc, request: EvidenceRequest): boolean {
   if (doc.outcome !== "analysed") return false;
@@ -59,32 +56,6 @@ function matchesScope(doc: IndexedDoc, request: EvidenceRequest): boolean {
     doc.docType.from !== "none" &&
     doc.docType.type === scope.type
   );
-}
-
-/** The first line of each wanted (dimension, value) in one blob, or undefined when the entry cannot be used. */
-type BlobLines = {
-  readonly syntax: string;
-  readonly lines: ReadonlyMap<string, number>;
-};
-
-async function readBlobLines(
-  cache: Awaited<ReturnType<typeof openCache>>,
-  blobId: string,
-  wanted: ReadonlySet<string>,
-  properNouns: ReadonlySet<string>,
-): Promise<BlobLines | undefined> {
-  const read = await readBlobEntry(cache, blobId, parseDocAnalysis);
-  if (read.kind !== "found" || read.value.kind !== "analysed") {
-    return undefined;
-  }
-  const lines = new Map<string, number>();
-  for (const observation of settleHeadingCase(read.value, properNouns)) {
-    const key = valueKey(observation.dimension, observation.value);
-    if (wanted.has(key) && !lines.has(key)) {
-      lines.set(key, observation.line);
-    }
-  }
-  return { syntax: read.value.syntax, lines };
 }
 
 /** The folder segments of a repo path (the file name is left out). */
@@ -224,12 +195,12 @@ export async function collectEvidence(
 
   // One read per blob; results land in a map and are used in path order.
   const blobIds = [...new Set(analysed.map((doc) => doc.blobId))];
-  const byBlob = new Map<string, BlobLines | undefined>();
+  const byBlob = new Map<string, StoredLines | undefined>();
   if (!cache.rebuilt) {
     await runLimited(blobIds, MAX_READS_IN_FLIGHT, async (blobId) => {
       byBlob.set(
         blobId,
-        await readBlobLines(cache, blobId, wanted, index.properNouns),
+        await readStoredLines(cache, blobId, wanted, index.properNouns),
       );
     });
   }
@@ -238,7 +209,7 @@ export async function collectEvidence(
   // Usable doc paths in path order, with the lines found for them.
   const perDoc: {
     readonly doc: IndexedDoc;
-    readonly lines: ReadonlyMap<string, number>;
+    readonly lines: StoredLines["lines"];
   }[] = [];
   for (const doc of analysed) {
     const blob = byBlob.get(doc.blobId);
@@ -272,7 +243,7 @@ export async function collectEvidence(
     const candidates: string[] = [];
     for (const { doc, lines } of perDoc) {
       if (!matchesScope(doc, request)) continue;
-      const line = lines.get(vKey);
+      const line = lines.get(vKey)?.line;
       if (line === undefined) continue;
       lineByPath.set(doc.path, line);
       candidates.push(doc.path);
