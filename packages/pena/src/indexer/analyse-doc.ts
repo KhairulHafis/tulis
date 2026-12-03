@@ -1,3 +1,4 @@
+import { dropIgnoredObservations } from "../extract/check-ignores.js";
 import type { ExtractorRegistry } from "../extract/registry.js";
 import { runExtractors } from "../extract/run-extractors.js";
 import { titleDecidingKeys } from "../headings/heading-case.js";
@@ -107,7 +108,13 @@ export function analyseDoc(
       column: doc.column,
     };
   }
-  const { observations, problems } = runExtractors(options.registry, doc);
+  const extracted = runExtractors(options.registry, doc);
+  const { problems } = extracted;
+  // Ignore comments that name checks drop only those checks' observations.
+  const observations = dropIgnoredObservations(
+    extracted.observations,
+    doc.checkIgnores,
+  );
   const keysByRange = decidingKeysByRange(doc);
   const titleHeadings: TitleHeading[] = [];
   observations.forEach((observation, index) => {
