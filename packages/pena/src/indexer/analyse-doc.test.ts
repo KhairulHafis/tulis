@@ -321,3 +321,106 @@ describe("analyseDoc", () => {
     expect(withForms).toBeGreaterThan(100);
   });
 });
+
+describe("analyseDoc with ignore comments that name checks", () => {
+  function dimensions(result: ReturnType<typeof analysed>): string[] {
+    return result.observations.map((observation) => observation.dimension);
+  }
+
+  const TITLE_H2 = "## Deploy The Cloud Server.";
+
+  it("drops only the named check of the next block, and its titleHeadings entry", () => {
+    const plain = analysed("# Guide\n\n" + TITLE_H2 + "\n");
+    const ignored = analysed(
+      "# Guide\n\n<!-- tulis-ignore heading.case.h2plus -->\n" +
+        TITLE_H2 +
+        "\n",
+    );
+    expect(dimensions(plain)).toContain("heading.case.h2plus");
+    expect(dimensions(plain)).toContain("heading.end-punct");
+    expect(plain.titleHeadings).toHaveLength(1);
+    expect(dimensions(ignored)).not.toContain("heading.case.h2plus");
+    const count = (r: ReturnType<typeof analysed>) =>
+      dimensions(r).filter((name) => name === "heading.end-punct").length;
+    expect(count(ignored)).toBe(count(plain));
+    expect(ignored.titleHeadings).toEqual([]);
+    expect(ignored.observations).toHaveLength(plain.observations.length - 1);
+  });
+
+  it("leaves the heading alone when the comment names another check", () => {
+    const plain = analysed("# Guide\n\n" + TITLE_H2 + "\n");
+    const other = analysed(
+      "# Guide\n\n<!-- tulis-ignore heading.end-punct -->\n" + TITLE_H2 + "\n",
+    );
+    expect(dimensions(other)).toContain("heading.case.h2plus");
+    const count = (r: ReturnType<typeof analysed>) =>
+      dimensions(r).filter((name) => name === "heading.end-punct").length;
+    expect(count(other)).toBe(count(plain) - 1);
+    expect(other.titleHeadings).toEqual(plain.titleHeadings);
+  });
+
+  it("does not match by prefix", () => {
+    const result = analysed(
+      "# Guide\n\n<!-- tulis-ignore heading.case -->\n" + TITLE_H2 + "\n",
+    );
+    expect(dimensions(result)).toContain("heading.case.h2plus");
+  });
+
+  const CODE = ["```\none\n```", "```\ntwo\n```", "```js\nthree\n```"].join(
+    "\n\n",
+  );
+
+  function langTags(result: ReturnType<typeof analysed>): number {
+    return dimensions(result).filter((name) => name === "code.lang-tag").length;
+  }
+
+  it("drops a start/end range for the named check only", () => {
+    const plain = analysed("# Guide\n\nText here.\n\n" + CODE + "\n");
+    const text =
+      "# Guide\n\nText here.\n\n" +
+      "<!-- tulis-ignore-start code.lang-tag -->\n\n" +
+      "```\none\n```\n\n```\ntwo\n```\n\n" +
+      "<!-- tulis-ignore-end -->\n\n```js\nthree\n```\n";
+    const result = analysed(text);
+    expect(langTags(plain)).toBe(3);
+    expect(langTags(result)).toBe(1);
+    expect(result.observations).toHaveLength(plain.observations.length - 2);
+  });
+
+  it("does the same in mdx with {/* */} comments", () => {
+    const text =
+      "# Guide\n\nText here.\n\n" +
+      "{/* tulis-ignore-start code.lang-tag: legacy */}\n\n" +
+      "```\none\n```\n\n```\ntwo\n```\n\n" +
+      "{/* tulis-ignore-end */}\n\n```js\nthree\n```\n";
+    const result = analysed(text, "mdx");
+    expect(langTags(result)).toBe(1);
+    const single = analysed(
+      "# Guide\n\n{/* tulis-ignore heading.case.h2plus */}\n" + TITLE_H2 + "\n",
+      "mdx",
+    );
+    expect(dimensions(single)).not.toContain("heading.case.h2plus");
+    expect(dimensions(single)).toContain("heading.end-punct");
+  });
+
+  it("keeps titleHeadings pointing at the right observations after a drop", () => {
+    const text =
+      "# Working With Secrets\n\n" +
+      "<!-- tulis-ignore heading.case.h2plus -->\n## Deploy The Cloud Server\n\n" +
+      "## Setup Tools Now\n";
+    const result = analysed(text);
+    expect(result.titleHeadings.length).toBeGreaterThan(0);
+    for (const heading of result.titleHeadings) {
+      const observation = result.observations[heading.observation];
+      expect(observation?.dimension).toMatch(/^heading\.case\./);
+      expect(observation?.value).toBe("title");
+    }
+    const h2 = result.titleHeadings.find(
+      (heading) =>
+        result.observations[heading.observation]?.dimension ===
+        "heading.case.h2plus",
+    );
+    expect(h2?.keys).toEqual(titleKeysOf(result, 6));
+    expect(titleKeysOf(result, 4)).toBeUndefined();
+  });
+});

@@ -470,6 +470,19 @@ export type {
 } from "./indexer/list-docs.js";
 export { checkPage } from "./checker/check-page.js";
 export type { CheckPageOptions, PageCheck } from "./checker/check-page.js";
+export { loadProdCopy } from "./checker/prod-copy.js";
+export type { LoadProdCopyOptions } from "./checker/prod-copy.js";
+export { findChangedLines } from "./checker/changed-lines.js";
+export type { FindChangedLinesOptions } from "./checker/changed-lines.js";
+export { limitToChangedLines } from "./checker/check-scope.js";
+export type {
+  ProdCopy,
+  ProdCopyResult,
+  NoProdCopyReason,
+  ProdCopyProblem,
+  WholeFileReason,
+  ChangedLines,
+} from "./checker/scope-model.js";
 export { checkObservations } from "./checker/check-observations.js";
 export { chooseVerdict } from "./checker/choose-verdict.js";
 export type {

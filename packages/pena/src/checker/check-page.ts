@@ -19,6 +19,9 @@ import type { ProductNameMatcher } from "../markdown/product-names.js";
 import { checkRelativePath } from "../paths/safe-path.js";
 import { checkObservations } from "./check-observations.js";
 import type { CheckOutcome } from "./check-model.js";
+import { limitToChangedLines } from "./check-scope.js";
+import type { ChangedLines, ProdCopy } from "./scope-model.js";
+import { subtractDoc } from "./subtract-doc.js";
 
 export interface CheckPageOptions {
   readonly index: BuiltIndex;
@@ -31,6 +34,10 @@ export interface CheckPageOptions {
   readonly path: string;
   readonly text: string;
   readonly syntax: MarkdownSyntax;
+  /** The page's prod copy (from loadProdCopy); its counts are subtracted first. */
+  readonly prodCopy?: ProdCopy;
+  /** From findChangedLines; absent checks the whole page. */
+  readonly changedLines?: ChangedLines;
 }
 
 export type PageCheck =
@@ -82,11 +89,17 @@ export function checkPage(options: CheckPageOptions): PageCheck {
 
   const docType = resolvePageDocType(options, analysis.frontmatter);
   const observations = settleHeadingCase(analysis, options.index.properNouns);
-  const outcome = checkObservations(
+  const checkedOutcome = checkObservations(
     observations,
-    options.index.counts,
+    options.prodCopy === undefined
+      ? options.index.counts
+      : subtractDoc(options.index.counts, options.prodCopy),
     docType.from === "none" ? undefined : docType.type,
     { threshold: options.config.threshold, minDocs: options.config.minDocs },
   );
+  const outcome =
+    options.changedLines === undefined
+      ? checkedOutcome
+      : limitToChangedLines(checkedOutcome, options.text, options.changedLines);
   return { kind: "checked", docType, outcome };
 }
