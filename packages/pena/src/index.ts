@@ -468,6 +468,18 @@ export type {
   DocListingWarning,
   DocSelectionConfig,
 } from "./indexer/list-docs.js";
+export { checkPage } from "./checker/check-page.js";
+export type { CheckPageOptions, PageCheck } from "./checker/check-page.js";
+export { checkObservations } from "./checker/check-observations.js";
+export { chooseVerdict } from "./checker/choose-verdict.js";
+export type {
+  CheckOutcome,
+  CheckFlag,
+  CheckVerdict,
+  UndecidedCheck,
+  CountsScope,
+  RepoFallbackReason,
+} from "./checker/check-model.js";
 export { createHouseStyleReport } from "./report/create-report.js";
 export type { CreateReportOptions } from "./report/create-report.js";
 export {

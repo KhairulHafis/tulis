@@ -241,7 +241,10 @@ export async function runLimited<T>(
   if (failure !== undefined) throw failure.error;
 }
 
-function frontmatterData(stored: StoredFrontmatter | undefined) {
+/** Turns stored frontmatter back into the parsed form the doc type resolver reads. */
+export function frontmatterData(
+  stored: StoredFrontmatter | undefined,
+): FrontmatterData | undefined {
   if (stored === undefined) return undefined;
   const data: FrontmatterData = {
     format: stored.format,
