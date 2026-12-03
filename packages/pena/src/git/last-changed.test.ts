@@ -348,6 +348,7 @@ function makeFake(git: GitExecutable): Fake {
         exited,
         stop() {
           stops += 1;
+          resolveExit({ exitCode: null, signal: "SIGKILL", stderr: "" });
         },
       };
     },
@@ -396,6 +397,51 @@ describe("readLastChangedDates with a stand-in git", () => {
       ["b/x.md", 1000],
     ]);
     expect(fake.stopCalls()).toBeGreaterThanOrEqual(1);
+  });
+
+  it("resolves only after git has exited, once it was stopped", async () => {
+    const stdout = new PassThrough();
+    const order: string[] = [];
+    const real = createGitRunner(git, process.cwd());
+    const runner: GitRunner = {
+      ...real,
+      start: () => {
+        let resolveExit: (exit: GitExit) => void = () => undefined;
+        const exited = new Promise<GitExit>((resolve) => {
+          resolveExit = resolve;
+        });
+        return {
+          stdin: new PassThrough(),
+          stdout,
+          exited,
+          stop() {
+            order.push("stop");
+            // A stopped git takes a moment to go away (Windows).
+            setTimeout(() => {
+              order.push("exited");
+              resolveExit({ exitCode: null, signal: "SIGKILL", stderr: "" });
+            }, 50);
+          },
+        };
+      },
+    };
+    const pending = readLastChangedDates(runner, COMMIT, wanted("a.md"), {
+      timeLimitMs: 20_000,
+    });
+    stdout.write(tokens("1000", meta("M"), "a.md"));
+    const result = await pending;
+    order.push("resolved");
+    expect(result.status).toBe("complete");
+    expect(order).toEqual(["stop", "exited", "resolved"]);
+
+    // The same for the time limit.
+    order.length = 0;
+    const limited = await readLastChangedDates(runner, COMMIT, wanted("a.md"), {
+      timeLimitMs: 20,
+    });
+    order.push("resolved");
+    expect(limited.status).toBe("limited");
+    expect(order).toEqual(["stop", "exited", "resolved"]);
   });
 
   it("passes the exact log arguments", async () => {

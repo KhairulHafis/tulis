@@ -154,15 +154,23 @@ export async function readLastChangedDates(
     let child: GitProcess | undefined;
     let settled = false;
 
-    // Stops git and the timer, then answers once.
+    // Stops git and the timer, then answers once. The answer waits until git
+    // has exited: a stopped git can still hold the repo folder on Windows
+    // (a launcher plus the real git) until it is gone.
     const finish = (result: LastChangedDates): void => {
       if (settled) {
         return;
       }
       settled = true;
       clearTimeout(timer);
-      child?.stop();
-      resolve(result);
+      if (child === undefined) {
+        resolve(result);
+        return;
+      }
+      child.stop();
+      void child.exited.then(() => {
+        resolve(result);
+      });
     };
     const finishDated = (status: "complete" | "limited"): void => {
       finish({ dates: parser.dates, status });

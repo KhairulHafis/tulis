@@ -319,6 +319,7 @@ function makeFake(git: GitExecutable): Fake {
         exited,
         stop() {
           stops += 1;
+          resolveExit({ exitCode: null, signal: "SIGKILL", stderr: "" });
         },
       };
     },
