@@ -1,5 +1,7 @@
 import { GitSetupError, NoProdRefError, TeamFileUseError } from "@tulis/pena";
+import { CheckFileError } from "./commands/check-result.js";
 import {
+  checkFileErrorMessage,
   gitMissingMessage,
   missingFolderMessage,
   noProdRefMessage,
@@ -30,6 +32,9 @@ export class NotGitRepoError extends Error {
 
 /** The text to print on stderr for an error. Never a stack trace. */
 export function errorMessage(error: unknown): string {
+  if (error instanceof CheckFileError) {
+    return checkFileErrorMessage(error.problem, error.argument);
+  }
   if (error instanceof MissingFolderError) {
     return missingFolderMessage();
   }

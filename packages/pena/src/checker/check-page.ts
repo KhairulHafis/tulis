@@ -7,13 +7,14 @@ import {
 } from "../doc-types/resolve-doc-type.js";
 import { createBuiltInExtractors } from "../extract/built-in-extractors.js";
 import { createExtractorRegistry } from "../extract/registry.js";
-import { analyseDoc } from "../indexer/analyse-doc.js";
+import { analyseDocWithWarnings } from "../indexer/analyse-doc.js";
 import { frontmatterData, type BuiltIndex } from "../indexer/build-index.js";
 import type {
   SkippedAnalysis,
   StoredFrontmatter,
 } from "../indexer/doc-analysis.js";
 import { settleHeadingCase } from "../indexer/settle-heading-case.js";
+import type { IgnoreWarning } from "../markdown/ignored-ranges.js";
 import type { MarkdownSyntax } from "../markdown/parse-markdown.js";
 import type { ProductNameMatcher } from "../markdown/product-names.js";
 import { checkRelativePath } from "../paths/safe-path.js";
@@ -45,9 +46,16 @@ export type PageCheck =
       readonly kind: "checked";
       readonly docType: DocType;
       readonly outcome: CheckOutcome;
+      /** Page order, as the scan produced them; columns point into the text as given. */
+      readonly ignoreWarnings: readonly IgnoreWarning[];
+      /** Warnings the scan dropped after keeping the first MAX_IGNORE_WARNINGS. */
+      readonly moreIgnoreWarnings: number;
     }
   | { readonly kind: "skipped"; readonly analysis: SkippedAnalysis }
   | { readonly kind: "too-large"; readonly size: number };
+
+/** A byte order mark is one UTF-16 code unit. */
+const BOM_LENGTH = 1;
 
 /** The page's type, merged with the index's folder types like the indexer does. */
 function resolvePageDocType(
@@ -79,12 +87,13 @@ export function checkPage(options: CheckPageOptions): PageCheck {
   const registry = createExtractorRegistry(
     createBuiltInExtractors({ groups: options.groups }),
   );
-  const analysis = analyseDoc(options.text, options.syntax, {
+  const prepared = analyseDocWithWarnings(options.text, options.syntax, {
     registry,
     ...(options.productNames === undefined
       ? {}
       : { productNames: options.productNames }),
   });
+  const { analysis } = prepared;
   if (analysis.kind === "skipped") return { kind: "skipped", analysis };
 
   const docType = resolvePageDocType(options, analysis.frontmatter);
@@ -101,5 +110,15 @@ export function checkPage(options: CheckPageOptions): PageCheck {
     options.changedLines === undefined
       ? checkedOutcome
       : limitToChangedLines(checkedOutcome, options.text, options.changedLines);
-  return { kind: "checked", docType, outcome };
+  return {
+    kind: "checked",
+    docType,
+    outcome,
+    ignoreWarnings: prepared.ignoreWarnings.map((warning) =>
+      prepared.hasBom && warning.line === 1
+        ? { ...warning, column: warning.column + BOM_LENGTH }
+        : warning,
+    ),
+    moreIgnoreWarnings: prepared.moreIgnoreWarnings,
+  };
 }

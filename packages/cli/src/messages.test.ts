@@ -4,13 +4,23 @@ import {
   TeamFileUseError,
   type HouseStyleReport,
   type IndexStats,
+  type CheckVerdict,
   type IndexWarning,
+  type Observation,
   type ProdRef,
   type ReportDimension,
+  type UndecidedCheck,
 } from "@tulis/pena";
 import { describe, expect, it } from "vitest";
+import { errorMessage } from "./error-message.js";
+import { CheckFileError } from "./commands/check-result.js";
 import {
   cacheRebuiltMessage,
+  checkFileErrorMessage,
+  checkWhyMessages,
+  notJudgedMessage,
+  observationLines,
+  plainCheckName,
   gitMissingMessage,
   indexSummaryMessage,
   indexWarningMessage,
@@ -666,6 +676,126 @@ describe("missingFolderMessage", () => {
   it("is a fixed sentence", () => {
     expect(missingFolderMessage()).toBe(
       "Tulis can't open the current folder. It may have been moved or deleted.",
+    );
+  });
+});
+
+describe("check messages", () => {
+  it("words each file problem", () => {
+    expect(checkFileErrorMessage("missing", "docs/a.md")).toBe(
+      "Tulis can't find docs/a.md. Check the file name and try again.",
+    );
+    expect(checkFileErrorMessage("not-a-file", "docs")).toBe(
+      "docs isn't a file. Give Tulis one Markdown page to check, for example docs/index.md.",
+    );
+    expect(checkFileErrorMessage("link", "docs/a.md")).toBe(
+      "docs/a.md is a link, or is inside a linked folder. Tulis only checks real files, so give it the path of the file itself.",
+    );
+    expect(checkFileErrorMessage("outside-repo", "../a.md")).toBe(
+      "../a.md is outside this git repo, so Tulis can't check it against your house style.",
+    );
+    expect(checkFileErrorMessage("bad-name", "a.md")).toBe(
+      "Tulis can't check a.md: its name has characters Tulis doesn't accept.",
+    );
+  });
+
+  it("maps a CheckFileError through errorMessage", () => {
+    expect(errorMessage(new CheckFileError("missing", "x.md"))).toBe(
+      "Tulis can't find x.md. Check the file name and try again.",
+    );
+  });
+
+  it("keeps a long argument to 300 characters, then three dots", () => {
+    const message = checkFileErrorMessage("missing", "a".repeat(400));
+    expect(message).toContain(`${"a".repeat(300)}...`);
+    expect(message).not.toContain("a".repeat(301));
+  });
+
+  it("makes the argument safe", () => {
+    const message = checkFileErrorMessage(
+      "missing",
+      `a${ESC}[31m${String.fromCodePoint(0x202e)}b`,
+    );
+    expect(message).toContain("a?[31m?b");
+    expect(message).not.toContain(ESC);
+  });
+
+  it("names checks: terms get a Wording prefix", () => {
+    expect(plainCheckName("term.sign-in")).toBe("Wording: Sign in");
+    expect(plainCheckName("term.sign-in.verb")).toBe("Wording: Sign in (verb)");
+    expect(plainCheckName("heading.case.h1")).toBe("Page title case");
+  });
+
+  it("lists each observation line once, in order", () => {
+    const at = (line: number): Observation => ({
+      dimension: "d",
+      value: "v",
+      range: { start: 0, end: 1 },
+      line,
+      text: "t",
+    });
+    expect(observationLines([at(5), at(2), at(5), at(9)])).toEqual([5, 2, 9]);
+  });
+
+  it("says nothing about the doc type when the page has none", () => {
+    const verdict: CheckVerdict = {
+      dimension: "term.a",
+      scope: { kind: "repo", reason: "doc-type-not-in-prod" },
+      decision: {
+        dimension: "term.a",
+        status: "convention",
+        winner: "a",
+        totalObservations: 3,
+        docs: 3,
+        values: [
+          {
+            value: "a",
+            observations: 3,
+            docs: 3,
+            share: 1,
+            evidence: [],
+            spelling: undefined,
+          },
+        ],
+        otherValues: 0,
+        otherObservations: 0,
+      },
+    };
+    expect(checkWhyMessages(verdict, "a", undefined, "main")).toEqual([
+      "   Why:          Used in 3 of the 3 docs where this comes up.",
+    ]);
+  });
+
+  it("words a check with one value and a check with none", () => {
+    const check = (values: number): UndecidedCheck => ({
+      verdict: {
+        dimension: "heading.case.h1",
+        scope: { kind: "repo", reason: "no-doc-type" },
+        decision: {
+          dimension: "heading.case.h1",
+          status: "no-clear-convention",
+          winner: undefined,
+          totalObservations: 1,
+          docs: 1,
+          values: Array.from({ length: values }, () => ({
+            value: "title",
+            observations: 1,
+            docs: 1,
+            share: 1,
+            evidence: [],
+            spelling: undefined,
+          })),
+          otherValues: 0,
+          otherObservations: 0,
+        },
+      },
+      observations: [],
+    });
+    expect(notJudgedMessage(check(1))).toBe(
+      "   Page title case: 1 doc uses Title case.",
+    );
+    expect(notJudgedMessage(check(0))).toBe(
+      "   Page title case: Tulis found no clear style.",
     );
   });
 });

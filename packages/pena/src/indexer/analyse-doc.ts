@@ -11,6 +11,7 @@ import {
   MAX_FRONTMATTER_VALUE_LENGTH,
   type FrontmatterData,
 } from "../markdown/frontmatter-data.js";
+import type { IgnoreWarning } from "../markdown/ignored-ranges.js";
 import type { MarkdownSyntax } from "../markdown/parse-markdown.js";
 import type { ProductNameMatcher } from "../markdown/product-names.js";
 import { prepareDoc, type PreparedDoc } from "../prepare/prepare-doc.js";
@@ -85,12 +86,31 @@ function wordEntries(doc: PreparedDoc): {
   return { wordCase: wordCase.sort(byKey), wordForms: wordForms.sort(byKey) };
 }
 
+/** An analysis plus what preparation knew about the page but the analysis does not keep. */
+export interface AnalysisWithWarnings {
+  readonly analysis: DocAnalysis;
+  /** The page's ignore-comment warnings, in source order. Empty for a skipped page. */
+  readonly ignoreWarnings: readonly IgnoreWarning[];
+  readonly moreIgnoreWarnings: number;
+  /** True when the text began with a byte order mark that parsing removed. */
+  readonly hasBom: boolean;
+}
+
 /** Prepares one doc and keeps everything the indexer needs. Plain JSON data out. */
 export function analyseDoc(
   text: string,
   syntax: MarkdownSyntax,
   options: AnalyseOptions,
 ): DocAnalysis {
+  return analyseDocWithWarnings(text, syntax, options).analysis;
+}
+
+/** Like analyseDoc, from the same single preparation, but also returns the ignore warnings. */
+export function analyseDocWithWarnings(
+  text: string,
+  syntax: MarkdownSyntax,
+  options: AnalyseOptions,
+): AnalysisWithWarnings {
   const doc = prepareDoc(
     text,
     syntax,
@@ -100,12 +120,17 @@ export function analyseDoc(
   );
   if (doc.kind === "skipped") {
     return {
-      kind: "skipped",
-      syntax: doc.syntax,
-      reason: doc.reason,
-      message: doc.message,
-      line: doc.line,
-      column: doc.column,
+      analysis: {
+        kind: "skipped",
+        syntax: doc.syntax,
+        reason: doc.reason,
+        message: doc.message,
+        line: doc.line,
+        column: doc.column,
+      },
+      ignoreWarnings: [],
+      moreIgnoreWarnings: 0,
+      hasBom: false,
     };
   }
   const extracted = runExtractors(options.registry, doc);
@@ -128,14 +153,29 @@ export function analyseDoc(
     }
   });
   const { wordCase, wordForms } = wordEntries(doc);
+  const ignoreWarnings: IgnoreWarning[] = [];
+  for (const warning of doc.warnings) {
+    if (warning.from === "ignore") {
+      ignoreWarnings.push({
+        code: warning.code,
+        line: warning.line,
+        column: warning.column,
+      });
+    }
+  }
   return {
-    kind: "analysed",
-    syntax: doc.syntax,
-    frontmatter: storeFrontmatter(doc.frontmatter),
-    observations,
-    titleHeadings,
-    wordCase,
-    wordForms,
-    problems,
+    analysis: {
+      kind: "analysed",
+      syntax: doc.syntax,
+      frontmatter: storeFrontmatter(doc.frontmatter),
+      observations,
+      titleHeadings,
+      wordCase,
+      wordForms,
+      problems,
+    },
+    ignoreWarnings,
+    moreIgnoreWarnings: doc.moreWarnings,
+    hasBom: doc.parsed.hasBom,
   };
 }

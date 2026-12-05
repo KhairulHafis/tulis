@@ -103,13 +103,17 @@ export function upperFirst(text: string): string {
     : first.toUpperCase() + text.slice(first.length);
 }
 
-/** Markdown-ready (already escaped) label for a dimension. */
-export function dimensionLabel(dimension: string): string {
+/** The words of a dimension label; `text` and `code` mark the parts up. */
+function dimensionWords(
+  dimension: string,
+  text: (plain: string) => string,
+  code: (plain: string) => string,
+): string {
   const known = DIMENSION_LABELS.get(dimension);
   if (known !== undefined) return known;
   if (dimension.startsWith(LANG_NAME_PREFIX)) {
     const group = dimension.slice(LANG_NAME_PREFIX.length);
-    return `Language name for ${safeCodeSpan(group)}`;
+    return `Language name for ${code(group)}`;
   }
   if (dimension.startsWith(TERM_PREFIX)) {
     let group = dimension.slice(TERM_PREFIX.length);
@@ -121,131 +125,156 @@ export function dimensionLabel(dimension: string): string {
       group = group.slice(0, -".noun".length);
       suffix = " (noun)";
     }
-    return escapeMarkdownText(upperFirst(group.replaceAll("-", " "))) + suffix;
+    return text(upperFirst(group.replaceAll("-", " "))) + suffix;
   }
-  return escapeMarkdownText(dimension);
+  return text(dimension);
 }
 
-const VALUE_LABELS = new Map<string, ReadonlyMap<string, string>>([
+/** Markdown-ready (already escaped) label for a dimension. */
+export function dimensionLabel(dimension: string): string {
+  return dimensionWords(dimension, escapeMarkdownText, safeCodeSpan);
+}
+
+/** The words of a style value: a name and, optionally, an example in code. */
+interface ValueWords {
+  readonly name: string;
+  readonly example: string | undefined;
+}
+
+function style(name: string, example?: string): ValueWords {
+  return { name, example };
+}
+
+/** The name, then the example in parentheses; `wrap` marks the example up. */
+function wordsText(
+  words: ValueWords,
+  wrap: (example: string) => string,
+): string {
+  return words.example === undefined
+    ? words.name
+    : `${words.name} (${wrap(words.example)})`;
+}
+
+const VALUE_LABELS = new Map<string, ReadonlyMap<string, ValueWords>>([
   [
     "heading.case.h1",
     new Map([
-      ["sentence", "Sentence case"],
-      ["title", "Title case"],
+      ["sentence", style("Sentence case")],
+      ["title", style("Title case")],
     ]),
   ],
   [
     "heading.case.h2plus",
     new Map([
-      ["sentence", "Sentence case"],
-      ["title", "Title case"],
+      ["sentence", style("Sentence case")],
+      ["title", style("Title case")],
     ]),
   ],
   [
     "heading.end-punct",
     new Map([
-      ["none", "No punctuation"],
-      ["period", "Period"],
-      ["colon", "Colon"],
+      ["none", style("No punctuation")],
+      ["period", style("Period")],
+      ["colon", style("Colon")],
     ]),
   ],
   [
     "procedure.numbering",
     new Map([
-      ["sequential", `Sequential (${codeSpan("1. 2. 3.")})`],
-      ["all-ones", `All ones (${codeSpan("1. 1. 1.")})`],
+      ["sequential", style("Sequential", "1. 2. 3.")],
+      ["all-ones", style("All ones", "1. 1. 1.")],
     ]),
   ],
   [
     "procedure.step-start",
     new Map([
-      ["imperative", "Imperative verb"],
-      ["other", "Other"],
+      ["imperative", style("Imperative verb")],
+      ["other", style("Other")],
     ]),
   ],
   [
     "procedure.step-end-punct",
     new Map([
-      ["period", "Period"],
-      ["none", "No punctuation"],
+      ["period", style("Period")],
+      ["none", style("No punctuation")],
     ]),
   ],
   [
     "procedure.intro",
     new Map([
-      ["colon", "Intro sentence with a colon"],
-      ["heading", "Heading only"],
+      ["colon", style("Intro sentence with a colon")],
+      ["heading", style("Heading only")],
     ]),
   ],
   [
     "admonition.syntax",
     new Map([
-      ["blockquote-label", `Blockquote label (${codeSpan("> **Note:**")})`],
-      ["github-alert", `GitHub alert (${codeSpan("> [!NOTE]")})`],
-      ["directive", `Directive (${codeSpan(":::note")})`],
-      ["hugo-shortcode", `Hugo shortcode (${codeSpan("{{< note >}}")})`],
-      ["paragraph-label", `Paragraph label (${codeSpan("**Note:**")})`],
+      ["blockquote-label", style("Blockquote label", "> **Note:**")],
+      ["github-alert", style("GitHub alert", "> [!NOTE]")],
+      ["directive", style("Directive", ":::note")],
+      ["hugo-shortcode", style("Hugo shortcode", "{{< note >}}")],
+      ["paragraph-label", style("Paragraph label", "**Note:**")],
     ]),
   ],
   [
     "admonition.label-format",
     new Map([
-      ["title-case-colon", `Title case with colon (${codeSpan("Note:")})`],
-      ["upper-case-colon", `Upper case with colon (${codeSpan("NOTE:")})`],
-      ["title-case", `Title case (${codeSpan("Note")})`],
+      ["title-case-colon", style("Title case with colon", "Note:")],
+      ["upper-case-colon", style("Upper case with colon", "NOTE:")],
+      ["title-case", style("Title case", "Note")],
     ]),
   ],
   [
     "code.fence",
     new Map([
-      ["backticks", `Backticks (${codeSpan("```")})`],
-      ["tildes", `Tildes (${codeSpan("~~~")})`],
-      ["indented", "Indented"],
+      ["backticks", style("Backticks", "```")],
+      ["tildes", style("Tildes", "~~~")],
+      ["indented", style("Indented")],
     ]),
   ],
   [
     "code.lang-tag",
     new Map([
-      ["present", "Present"],
-      ["missing", "Missing"],
+      ["present", style("Present")],
+      ["missing", style("Missing")],
     ]),
   ],
   [
     "code.shell-prompt",
     new Map([
-      ["dollar", `Dollar sign (${codeSpan("$")})`],
-      ["none", "No prompt"],
+      ["dollar", style("Dollar sign", "$")],
+      ["none", style("No prompt")],
     ]),
   ],
   [
     "ui.format",
     new Map([
-      ["bold", "Bold"],
-      ["quotes", "Quotes"],
-      ["code", "Code"],
-      ["plain", "Plain text"],
-      ["hugo-shortcode", "Hugo ui shortcode"],
+      ["bold", style("Bold")],
+      ["quotes", style("Quotes")],
+      ["code", style("Code")],
+      ["plain", style("Plain text")],
+      ["hugo-shortcode", style("Hugo ui shortcode")],
     ]),
   ],
   [
     "shape.intro",
     new Map([
-      ["yes", "Yes"],
-      ["no", "No"],
+      ["yes", style("Yes")],
+      ["no", style("No")],
     ]),
   ],
   [
     "shape.heading-skip",
     new Map([
-      ["none", "No skips"],
-      ["jump", "Levels jump"],
+      ["none", style("No skips")],
+      ["jump", style("Levels jump")],
     ]),
   ],
   [
     "phrasing.purpose-clause",
     new Map([
-      ["start", "Purpose first"],
-      ["end", "Purpose last"],
+      ["start", style("Purpose first")],
+      ["end", style("Purpose last")],
     ]),
   ],
 ]);
@@ -272,7 +301,9 @@ export function valueLabel(
     if (prefix !== undefined) return `${prefix} (${safeCodeSpan(spelling)})`;
   }
   const known = VALUE_LABELS.get(dimension)?.get(value);
-  return known ?? escapeMarkdownText(value);
+  return known === undefined
+    ? escapeMarkdownText(value)
+    : wordsText(known, codeSpan);
 }
 
 const HEADING_PLACEHOLDER_START = '{{% heading "';
@@ -293,4 +324,33 @@ export function sectionLabel(displayName: string): string {
   return isHeadingPlaceholder(displayName)
     ? safeCodeSpan(displayName, false)
     : escapeMarkdownText(displayName);
+}
+
+/**
+ * Plain-text label for a dimension (no Markdown), for terminal output.
+ * Same words as dimensionLabel. Not safe for a terminal by itself: callers
+ * pass it through toSafeText.
+ */
+export function plainDimensionLabel(dimension: string): string {
+  return dimensionWords(dimension, identity, identity);
+}
+
+function identity(text: string): string {
+  return text;
+}
+
+/**
+ * Plain-text label for a value (no Markdown), for terminal output.
+ * `quoted` is true when the label is the docs' own words (a term spelling,
+ * a language name, an unknown value) rather than the name of a style.
+ */
+export function plainValueLabel(
+  dimension: string,
+  value: string,
+): { readonly text: string; readonly quoted: boolean } {
+  const known = dimension.startsWith(LANG_NAME_PREFIX)
+    ? undefined
+    : VALUE_LABELS.get(dimension)?.get(value);
+  if (known === undefined) return { text: value, quoted: true };
+  return { text: wordsText(known, identity), quoted: false };
 }
