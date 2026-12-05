@@ -14,9 +14,15 @@ import {
 import { describe, expect, it } from "vitest";
 import { errorMessage } from "./error-message.js";
 import { CheckFileError } from "./commands/check-result.js";
+import { DiscoverReviewFileError } from "./commands/discover-errors.js";
 import {
   cacheRebuiltMessage,
   checkFileErrorMessage,
+  discoverFoundMessage,
+  discoverNextMessage,
+  discoverNotFoundMessage,
+  discoverSavedMessage,
+  discoverTookMessage,
   checkWhyMessages,
   notJudgedMessage,
   observationLines,
@@ -25,12 +31,19 @@ import {
   indexSummaryMessage,
   indexWarningMessage,
   missingFolderMessage,
+  missingNamedFolderMessage,
   moreWarningsMessage,
   notGitRepoMessage,
   noProdRefMessage,
   progressMessage,
   prunedMessage,
   refreshMessage,
+  repoReadMessage,
+  repoTruncatedMessage,
+  reviewFileErrorMessage,
+  reviewFileProblemLine,
+  reviewFileProblemsMessage,
+  sameRepoMessage,
   reportSummaryMessage,
   teamFileMessage,
   unexpectedErrorMessage,
@@ -758,6 +771,20 @@ describe("missingFolderMessage", () => {
   });
 });
 
+describe("missingNamedFolderMessage", () => {
+  it("names the folder as typed", () => {
+    expect(missingNamedFolderMessage("../docs")).toBe(
+      "Tulis can't open the folder ../docs. Check the name and try again.",
+    );
+  });
+
+  it("shows control characters escaped and a long name cut", () => {
+    const text = missingNamedFolderMessage(`a${ESC}[31m${"b".repeat(400)}`);
+    expect(hasUnsafeCharacter(text)).toBe(false);
+    expect(text.length).toBeLessThan(400);
+  });
+});
+
 describe("check messages", () => {
   it("words each file problem", () => {
     expect(checkFileErrorMessage("missing", "docs/a.md")).toBe(
@@ -875,5 +902,102 @@ describe("check messages", () => {
     expect(notJudgedMessage(check(0))).toBe(
       "   Page title case: Tulis found no clear style.",
     );
+  });
+});
+
+describe("tulis discover messages", () => {
+  it("counts word groups and repos, with singular forms", () => {
+    expect(discoverFoundMessage(2, 3)).toBe(
+      "Found 2 word groups spelled more than one way in 3 repos.",
+    );
+    expect(discoverFoundMessage(1, 1)).toBe(
+      "Found 1 word group spelled more than one way in 1 repo.",
+    );
+    expect(discoverFoundMessage(1234, 2)).toBe(
+      "Found 1,234 word groups spelled more than one way in 2 repos.",
+    );
+    expect(discoverFoundMessage(0, 2)).toBe(
+      "Found no words spelled more than one way in 2 repos.",
+    );
+    expect(discoverFoundMessage(0, 1)).toBe(
+      "Found no words spelled more than one way in 1 repo.",
+    );
+  });
+
+  it("says where the file was saved and how many decisions it kept", () => {
+    expect(discoverSavedMessage("review.yaml", 0)).toBe(
+      "Saved them to review.yaml.",
+    );
+    expect(discoverSavedMessage("review.yaml", 1)).toBe(
+      "Saved them to review.yaml, keeping 1 earlier decision.",
+    );
+    expect(discoverSavedMessage("review.yaml", 1200)).toBe(
+      "Saved them to review.yaml, keeping 1,200 earlier decisions.",
+    );
+  });
+
+  it("says how many earlier decisions have no group", () => {
+    expect(discoverNotFoundMessage(1)).toBe(
+      "1 of those decisions is for a group this run didn't find. It stays at the end of the file.",
+    );
+    expect(discoverNotFoundMessage(2)).toBe(
+      "2 of those decisions are for groups this run didn't find. They stay at the end of the file.",
+    );
+  });
+
+  it("words the next step and the time", () => {
+    expect(discoverNextMessage()).toBe(
+      "Next: open the file and write accept or reject for each group.",
+    );
+    expect(discoverTookMessage(1234)).toBe("Took 1.2 s.");
+    expect(discoverTookMessage(40)).toBe("Took 0.0 s.");
+  });
+
+  it("words what was read from a repo", () => {
+    expect(repoReadMessage("docs", 1727, 0)).toBe("docs: read 1,727 docs.");
+    expect(repoReadMessage("docs", 10, 3)).toBe(
+      "docs: read 10 docs, skipped 3.",
+    );
+    expect(repoTruncatedMessage("docs")).toBe(
+      "docs: some words were not counted because the repo is very large.",
+    );
+  });
+
+  it("words the same-repo note and the review file problems", () => {
+    expect(sameRepoMessage("docs/a", "docs")).toBe(
+      "docs/a is in the same repo as docs, so Tulis reads it once.",
+    );
+    expect(reviewFileProblemsMessage("r.yaml")).toBe(
+      "The review file at r.yaml has problems, so Tulis left it as it is:",
+    );
+    expect(reviewFileProblemLine({ line: 1200, message: "Bad." })).toBe(
+      "  Line 1,200: Bad.",
+    );
+    expect(reviewFileProblemLine({ message: "Bad." })).toBe("  Bad.");
+    expect(reviewFileErrorMessage("r.yaml", "It is a link.")).toBe(
+      "Tulis could not use the review file at r.yaml: It is a link.",
+    );
+  });
+
+  it("maps a review file error to its reason", () => {
+    expect(
+      errorMessage(new DiscoverReviewFileError("r.yaml", "It is a link.")),
+    ).toBe("Tulis could not use the review file at r.yaml: It is a link.");
+  });
+
+  it("shows every repo-derived or typed value safely", () => {
+    const messages = [
+      reviewFileProblemsMessage(HOSTILE),
+      reviewFileProblemLine({ line: 1, message: HOSTILE }),
+      reviewFileErrorMessage(HOSTILE, HOSTILE),
+      sameRepoMessage(HOSTILE, HOSTILE),
+      repoReadMessage(HOSTILE, 1, 1),
+      repoTruncatedMessage(HOSTILE),
+      discoverSavedMessage(HOSTILE, 1),
+    ];
+    for (const message of messages) {
+      expect(hasUnsafeCharacter(message)).toBe(false);
+      expect(message).toContain(HOSTILE_SAFE);
+    }
   });
 });

@@ -191,6 +191,9 @@ importers:
       '@tulis/cli':
         specifier: workspace:*
         version: link:packages/cli
+      '@tulis/pena':
+        specifier: workspace:*
+        version: link:packages/pena
       '@tulis/testkit':
         specifier: workspace:*
         version: link:packages/testkit

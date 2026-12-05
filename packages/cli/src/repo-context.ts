@@ -30,7 +30,8 @@ export interface RepoContext {
   readonly notes: readonly string[];
 }
 
-function checkFolder(cwd: string): string {
+/** `typed` is the folder as the user wrote it, so the error can name it. */
+function checkFolder(cwd: string, typed?: string): string {
   if (cwd === "") {
     throw new MissingFolderError();
   }
@@ -42,7 +43,7 @@ function checkFolder(cwd: string): string {
   } catch {
     // Falls through to the error below.
   }
-  throw new MissingFolderError();
+  throw new MissingFolderError(typed);
 }
 
 function firstLine(text: string): string | undefined {
@@ -76,7 +77,26 @@ async function findRoot(runner: GitRunner): Promise<string> {
 
 /** Finds git and the repo root, then loads config, variants and seeds. */
 export async function openRepo(io: CliIo): Promise<RepoContext> {
-  const folder = checkFolder(io.cwd);
+  return openRepoAt(io, io.cwd);
+}
+
+/** Like openRepo, for a folder given on the command line (resolved against io.cwd). */
+export async function openRepoIn(
+  io: CliIo,
+  folder: string,
+): Promise<RepoContext> {
+  if (io.cwd === "") {
+    throw new MissingFolderError();
+  }
+  return openRepoAt(io, resolve(io.cwd, folder), folder);
+}
+
+async function openRepoAt(
+  io: CliIo,
+  where: string,
+  typed?: string,
+): Promise<RepoContext> {
+  const folder = checkFolder(where, typed);
   const git = await findGit({ env: io.env });
   const root = await findRoot(createGitRunner(git, folder, io.env));
 

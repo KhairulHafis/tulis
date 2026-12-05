@@ -7,6 +7,7 @@ import {
 import type { CliIo } from "./cli-io.js";
 import { runCheckCommand } from "./commands/check-command.js";
 import type { CheckFormat, CheckScopeOption } from "./commands/check-result.js";
+import { runDiscoverCommand } from "./commands/discover-command.js";
 import { runIndexCommand } from "./commands/index-command.js";
 import type { CommandInput } from "./commands/command-input.js";
 import {
@@ -155,6 +156,27 @@ function buildProgram(
     const scope: CheckScopeOption = opts.scope === "file" ? "file" : "changed";
     const format: CheckFormat = opts.format === "json" ? "json" : "text";
     await guarded(() => runCheckCommand(input, { file, scope, format }));
+  });
+
+  const discover = program
+    .command("discover")
+    .description(
+      "Find words your docs spell more than one way, in one or more repos, and save them to a review file.",
+    )
+    .helpOption("-h, --help", "Show this help.")
+    .configureOutput(outputFor(io, "tulis discover", {}))
+    .argument("<folders...>", "The docs repos to read, one folder in each.")
+    .addOption(
+      new Option(
+        "--out <file>",
+        "Where to save the review file. Default: discovery-review.yaml in this folder.",
+      ).default("discovery-review.yaml"),
+    );
+  discover.action(async (folders: string[]) => {
+    const input = start();
+    const out =
+      discover.opts<{ out?: string }>().out ?? "discovery-review.yaml";
+    await guarded(() => runDiscoverCommand(input, { folders, out }));
   });
 
   return program;

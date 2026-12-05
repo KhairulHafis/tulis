@@ -138,6 +138,9 @@ describe("help and version", () => {
       "Show the house style Tulis learned from your docs.",
     );
     expect(text).toContain("Check one page against your house style.");
+    expect(text).toContain(
+      "Find words your docs spell more than one way, in one or more repos, and save them to a review file.",
+    );
     expect(text).toContain("Show the Tulis version.");
     expect(text).toContain("Show this help.");
     expect(text).toContain("Show help for a command.");
@@ -175,6 +178,21 @@ describe("help and version", () => {
       "Which lines to check: changed (only the lines you changed, the default) or file (the whole page).",
     );
     expect(text).toContain("Output format: text (the default) or json.");
+    expect(text).toContain("Show this help.");
+    expect(text).not.toContain("choices:");
+    expect(text).not.toContain("default:");
+  });
+
+  it("describes the discover command and its option", async () => {
+    const text = await helpText(["discover", "--help"]);
+    expect(text).toContain("Usage: tulis discover [options] <folders...>");
+    expect(text).toContain(
+      "Find words your docs spell more than one way, in one or more repos, and save them to a review file.",
+    );
+    expect(text).toContain("The docs repos to read, one folder in each.");
+    expect(text).toContain(
+      "Where to save the review file. Default: discovery-review.yaml in this folder.",
+    );
     expect(text).toContain("Show this help.");
     expect(text).not.toContain("choices:");
     expect(text).not.toContain("default:");
