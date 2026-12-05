@@ -8,10 +8,12 @@ import type {
   ReviewDecisions,
 } from "./review-types.js";
 
+// A Windows checkout may give the file CRLF line endings; the expected texts
+// below use LF (the CRLF case has its own test).
 const REAL_SEEDS = readFileSync(
   new URL("../../seeds/variants.yaml", import.meta.url),
   "utf8",
-);
+).replaceAll("\r\n", "\n");
 
 const SIGN_IN: ProposedGroup = {
   id: "sign-in",
