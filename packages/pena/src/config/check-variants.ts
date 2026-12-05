@@ -48,11 +48,11 @@ const GROUP_KEYS = [
 const REJECTED_KEYS = ["variants"] as const;
 
 const MAX_ENTRIES = 1000;
-const MAX_ID_LENGTH = 64;
+export const MAX_ID_LENGTH = 64;
 const MIN_WORDS = 2;
 const MAX_WORDS = 20;
 const MAX_WORD_LENGTH = 100;
-const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const ID_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const WHITESPACE_RUN = /\s+/g;
 
 const WORD_MESSAGE = `must be a word or phrase of 1 to ${String(MAX_WORD_LENGTH)} characters, without control or text-direction characters.`;

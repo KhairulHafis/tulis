@@ -10,6 +10,7 @@
   "exclude": ["dist"],
   "references": [
     { "path": "../packages/cli" },
+    { "path": "../packages/pena" },
     { "path": "../packages/testkit" }
   ]
 }

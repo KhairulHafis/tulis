@@ -102,6 +102,17 @@ describe("usageErrorMessage", () => {
     );
   });
 
+  it("words a missing folder for discover", () => {
+    expect(
+      usageErrorMessage("error: missing required argument 'folders'\n", {
+        commandPath: "tulis discover",
+        choices: {},
+      }),
+    ).toBe(
+      "Tell Tulis which docs folder to read, for example: tulis discover ../docs\n",
+    );
+  });
+
   it("words extra arguments", () => {
     expect(
       usageErrorMessage(

@@ -596,3 +596,37 @@ export type {
   CollectRepoOptions,
   CollectedRepo,
 } from "./discovery/discovery-types.js";
+export {
+  buildReview,
+  renderReviewFile,
+  parseReviewFile,
+  carryDecisions,
+} from "./discovery/review-file.js";
+export {
+  readReviewText,
+  writeReviewText,
+  ReviewFileError,
+} from "./discovery/review-file-io.js";
+export { mergeIntoSeeds } from "./discovery/seed-merge.js";
+export {
+  REVIEW_FORMAT_VERSION,
+  MAX_REVIEW_BYTES,
+  MAX_REVIEW_ENTRIES,
+} from "./discovery/review-types.js";
+export type {
+  ReviewDecision,
+  ProposedGroup,
+  ReviewRepo,
+  ReviewExample,
+  ReviewSpellingRepo,
+  ReviewSpelling,
+  ReviewCandidate,
+  Review,
+  BuildReviewInput,
+  ReviewedCandidate,
+  ReviewDecisions,
+  ReviewParseResult,
+  CarriedReview,
+  SeedSkipReason,
+  SeedMergeResult,
+} from "./discovery/review-types.js";

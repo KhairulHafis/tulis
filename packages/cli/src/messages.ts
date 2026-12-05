@@ -305,6 +305,11 @@ export function missingFolderMessage(): string {
   return "Tulis can't open the current folder. It may have been moved or deleted.";
 }
 
+/** For a folder given on the command line, as typed. */
+export function missingNamedFolderMessage(folder: string): string {
+  return `Tulis can't open the folder ${toSafeText(folder, REF_OPTIONS)}. Check the name and try again.`;
+}
+
 // ---- tulis check ----
 
 const MAX_EVIDENCE_CHARACTERS = 100;
@@ -634,4 +639,77 @@ export function checkFileErrorMessage(
     case "bad-name":
       return `Tulis can't check ${arg}: its name has characters Tulis doesn't accept.`;
   }
+}
+
+// ---- tulis discover ----
+
+/** A review file path as the user typed it, safe for a terminal. */
+function safeFilePath(path: string): string {
+  return toSafeText(path, REF_OPTIONS);
+}
+
+export function reviewFileProblemsMessage(path: string): string {
+  return `The review file at ${safeFilePath(path)} has problems, so Tulis left it as it is:`;
+}
+
+/** One problem in the review file: "  Line 4: <message>" or "  <message>". */
+export function reviewFileProblemLine(issue: {
+  readonly line?: number | undefined;
+  readonly message: string;
+}): string {
+  const message = toSafeText(issue.message, REF_OPTIONS);
+  return issue.line === undefined
+    ? `  ${message}`
+    : `  Line ${formatCount(issue.line)}: ${message}`;
+}
+
+export function reviewFileErrorMessage(path: string, reason: string): string {
+  return `Tulis could not use the review file at ${safeFilePath(path)}: ${toSafeText(reason, REF_OPTIONS)}`;
+}
+
+export function sameRepoMessage(folder: string, earlier: string): string {
+  return `${safeFilePath(folder)} is in the same repo as ${safeFilePath(earlier)}, so Tulis reads it once.`;
+}
+
+export function repoReadMessage(
+  name: string,
+  docs: number,
+  skipped: number,
+): string {
+  const start = `${toSafeText(name, REF_OPTIONS)}: read ${formatCount(docs)} docs`;
+  return skipped > 0
+    ? `${start}, skipped ${formatCount(skipped)}.`
+    : `${start}.`;
+}
+
+export function repoTruncatedMessage(name: string): string {
+  return `${toSafeText(name, REF_OPTIONS)}: some words were not counted because the repo is very large.`;
+}
+
+export function discoverFoundMessage(groups: number, repos: number): string {
+  const repoText = formatPlural(repos, "repo");
+  return groups === 0
+    ? `Found no words spelled more than one way in ${repoText}.`
+    : `Found ${formatPlural(groups, "word group")} spelled more than one way in ${repoText}.`;
+}
+
+export function discoverSavedMessage(path: string, kept: number): string {
+  const start = `Saved them to ${safeFilePath(path)}`;
+  return kept > 0
+    ? `${start}, keeping ${formatPlural(kept, "earlier decision")}.`
+    : `${start}.`;
+}
+
+export function discoverNotFoundMessage(count: number): string {
+  return count === 1
+    ? "1 of those decisions is for a group this run didn't find. It stays at the end of the file."
+    : `${formatCount(count)} of those decisions are for groups this run didn't find. They stay at the end of the file.`;
+}
+
+export function discoverNextMessage(): string {
+  return "Next: open the file and write accept or reject for each group.";
+}
+
+export function discoverTookMessage(elapsedMs: number): string {
+  return `Took ${formatSeconds(elapsedMs)}.`;
 }

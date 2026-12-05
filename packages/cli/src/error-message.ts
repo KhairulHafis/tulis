@@ -1,20 +1,27 @@
 import { GitSetupError, NoProdRefError, TeamFileUseError } from "@tulis/pena";
 import { CheckFileError } from "./commands/check-result.js";
+import { DiscoverReviewFileError } from "./commands/discover-errors.js";
 import {
   checkFileErrorMessage,
   gitMissingMessage,
   missingFolderMessage,
+  missingNamedFolderMessage,
   noProdRefMessage,
   notGitRepoMessage,
+  reviewFileErrorMessage,
   teamFileMessage,
   unexpectedErrorMessage,
 } from "./messages.js";
 
-/** The current folder is missing or is not a folder. */
+/** The current folder, or a folder given on the command line, is missing or is not a folder. */
 export class MissingFolderError extends Error {
-  constructor() {
+  /** The folder as typed, when it came from the command line. */
+  readonly folder: string | undefined;
+
+  constructor(folder?: string) {
     super("The current folder cannot be opened.");
     this.name = "MissingFolderError";
+    this.folder = folder;
   }
 }
 
@@ -35,8 +42,13 @@ export function errorMessage(error: unknown): string {
   if (error instanceof CheckFileError) {
     return checkFileErrorMessage(error.problem, error.argument);
   }
+  if (error instanceof DiscoverReviewFileError) {
+    return reviewFileErrorMessage(error.path, error.reason);
+  }
   if (error instanceof MissingFolderError) {
-    return missingFolderMessage();
+    return error.folder === undefined
+      ? missingFolderMessage()
+      : missingNamedFolderMessage(error.folder);
   }
   if (error instanceof NotGitRepoError) {
     return notGitRepoMessage(error.gitSaid);

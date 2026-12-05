@@ -170,6 +170,13 @@ function excessArguments(
   return `${context.commandPath} checks one page at a time, ${got}`;
 }
 
+function missingArgument(context: UsageContext): string {
+  if (context.commandPath === "tulis discover") {
+    return "Tell Tulis which docs folder to read, for example: tulis discover ../docs";
+  }
+  return "Tell Tulis which page to check, for example: tulis check docs/index.md";
+}
+
 /** The fallback: commander's own words, first letter capitalised, safe. */
 function otherError(text: string): string {
   return text
@@ -199,7 +206,7 @@ export function usageErrorMessage(raw: string, context: UsageContext): string {
     optionMissingValue(text, context) ??
     excessArguments(text, context) ??
     (text.startsWith("missing required argument '")
-      ? "Tell Tulis which page to check, for example: tulis check docs/index.md"
+      ? missingArgument(context)
       : undefined) ??
     otherError(text);
   return `${message}\n`;

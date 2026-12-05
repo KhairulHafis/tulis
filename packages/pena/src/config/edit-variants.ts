@@ -37,13 +37,13 @@ version: ${String(VARIANTS_FORMAT_VERSION)}
 
 type EditResult = "added" | "already-present" | "unsafe";
 
-function wordScalar(word: string): Scalar {
+export function wordScalar(word: string): Scalar {
   const scalar = new Scalar(word);
   scalar.type = Scalar.QUOTE_DOUBLE;
   return scalar;
 }
 
-function wordList(words: readonly string[]): YAMLSeq {
+export function wordList(words: readonly string[]): YAMLSeq {
   const seq = new YAMLSeq();
   seq.flow = true;
   for (const word of words) {
@@ -52,7 +52,9 @@ function wordList(words: readonly string[]): YAMLSeq {
   return seq;
 }
 
-function entryMap(pairs: readonly (readonly [string, unknown])[]): YAMLMap {
+export function entryMap(
+  pairs: readonly (readonly [string, unknown])[],
+): YAMLMap {
   const map = new YAMLMap();
   for (const [key, value] of pairs) {
     map.add(new Pair(new Scalar(key), value));
