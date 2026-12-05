@@ -313,7 +313,9 @@ describe("tulis check: usage errors", () => {
       expect(await runCli(["check", GUIDE, "--scope", "nope"], scope.io)).toBe(
         2,
       );
-      expect(scope.stderr()).toContain("Allowed choices are changed, file.");
+      expect(scope.stderr()).toContain(
+        `"nope" isn't a choice for --scope. Use changed or file.`,
+      );
       expect(scope.stdout()).toBe("");
     },
   );
@@ -321,7 +323,9 @@ describe("tulis check: usage errors", () => {
   it("exits 2 when the file argument is missing", async () => {
     const run = capture(tmpdir());
     expect(await runCli(["check"], run.io)).toBe(2);
-    expect(run.stderr()).toContain("missing required argument 'file'");
+    expect(run.stderr()).toContain(
+      "Tell Tulis which page to check, for example: tulis check docs/index.md",
+    );
     expect(run.stdout()).toBe("");
   });
 

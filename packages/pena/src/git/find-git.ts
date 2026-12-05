@@ -150,7 +150,7 @@ export function resolveGitPath(options?: FindGitOptions): string {
 
   throw new GitSetupError(
     "not-found",
-    "Tulis needs Git 2.25 or later, but git was not found on PATH. Install Git, or set TULIS_GIT to the full path of the git program.",
+    "Tulis needs Git 2.25 or later and couldn't find it on this computer. Install Git, or set TULIS_GIT to the full path of the git program.",
   );
 }
 
@@ -176,7 +176,7 @@ export async function findGit(
   } catch (error) {
     throw new GitSetupError(
       "unreadable-version",
-      `Could not read the version of the git program at "${safePath}".`,
+      `Tulis couldn't run the git program at "${safePath}", so it can't read your repo.`,
       { cause: error },
     );
   }
@@ -185,7 +185,7 @@ export async function findGit(
   if (version === undefined) {
     throw new GitSetupError(
       "unreadable-version",
-      `Could not read the version of the git program at "${safePath}".`,
+      `Tulis couldn't run the git program at "${safePath}", so it can't read your repo.`,
     );
   }
   if (!isSupportedGitVersion(version)) {

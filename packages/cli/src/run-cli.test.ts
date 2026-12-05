@@ -20,7 +20,11 @@ async function makeRepo(
 }
 
 const SUMMARY_LINE =
-  /^Indexed 7 docs from main at [0-9a-f]{7} \(prod as of 3 days ago\) in \d+\.\d s: 7 read, 0 reused from the cache\.\n$/;
+  /^Tulis read 7 docs from your prod branch, main, as it was 3 days ago\. 7 were read fresh and 0 were reused from the last run\. Took \d+\.\d s \(commit [0-9a-f]{7}\)\.\n$/;
+
+// The summary comes after any "no clear style" sentence, so it is matched loosely.
+const REPORT_SUMMARY =
+  /^Tulis found \d+ conventions? in 7 docs on main, as it was 3 days ago\. (For \d+ more, your docs are split, so there's no clear style\. )?Took \d+\.\d s \(commit [0-9a-f]{7}\)\.$/;
 
 describe("tulis index", () => {
   // Builds a real index in a worker; Ubuntu CI is about 7 times slower.
@@ -34,9 +38,9 @@ describe("tulis index", () => {
       expect(run.stdout()).toMatch(SUMMARY_LINE);
       // A fresh repo has no cache yet, so Pena reports a new cache.
       expect(run.stderr()).toBe(
-        "Tulis started a new cache, so every doc is read this time.\n",
+        "Tulis had nothing saved from an earlier run that it could use, so it read every doc this time.\n",
       );
-      expect(run.stderr()).not.toContain("Reading docs");
+      expect(run.stderr()).not.toContain("Reading your docs");
     },
   );
 
@@ -49,7 +53,7 @@ describe("tulis index", () => {
       const run = capture(repo.dir, { tty: true });
       expect(await runCli(["index"], run.io)).toBe(0);
       const writes = run.stderrWrites();
-      expect(run.stderr()).toContain("Reading docs");
+      expect(run.stderr()).toContain("Reading your docs: ");
       const progressWrites = writes.filter((text) => text.startsWith("\r"));
       expect(progressWrites[progressWrites.length - 1]).toBe("\r\u001b[K");
       const clearAt = writes.lastIndexOf("\r\u001b[K");
@@ -82,10 +86,10 @@ describe("tulis report", () => {
       expect(out.endsWith("\n")).toBe(true);
       expect(out.endsWith("\n\n")).toBe(false);
       const lines = run.stderr().trimEnd().split("\n");
-      expect(lines[lines.length - 1]).toMatch(
-        /^Report from 7 docs at main \([0-9a-f]{7}, prod as of 3 days ago\) in \d+\.\d s: /,
+      expect(lines[lines.length - 1]).toMatch(REPORT_SUMMARY);
+      expect(run.stderr()).toContain(
+        "Tulis read all your docs on main again: 7 read, 0 reused from the last run.",
       );
-      expect(run.stderr()).toContain("Built the index: 7 docs read");
     },
   );
 
@@ -98,11 +102,11 @@ describe("tulis report", () => {
       const run = capture(repo.dir, { tty: true });
       expect(await runCli(["report"], run.io)).toBe(0);
       const writes = run.stderrWrites();
-      expect(run.stderr()).toContain("Reading docs");
+      expect(run.stderr()).toContain("Reading your docs: ");
       const clearAt = writes.lastIndexOf("\r\u001b[K");
       expect(clearAt).toBeGreaterThan(0);
       expect(writes.slice(clearAt + 1).join("")).not.toContain("\r");
-      expect(writes[writes.length - 1]).toContain("Report from 7 docs");
+      expect(writes[writes.length - 1]).toContain("Tulis found ");
     },
   );
 
@@ -117,10 +121,10 @@ describe("tulis report", () => {
       const parsed: unknown = JSON.parse(run.stdout());
       expect(parsed).toMatchObject({ schemaVersion: 1 });
       expect(parsed).toHaveProperty("prodCommitDate");
-      expect(run.stdout()).not.toContain("Report from");
+      expect(run.stdout()).not.toContain("Tulis found");
       expect(run.stdout().endsWith("\n")).toBe(true);
       expect(run.stdout().endsWith("\n\n")).toBe(false);
-      expect(run.stderr()).toContain("Report from 7 docs");
+      expect(run.stderr()).toContain("Tulis found ");
     },
   );
 
@@ -133,7 +137,8 @@ describe("tulis report", () => {
       expect(await runCli(["report"], capture(repo.dir).io)).toBe(0);
       const second = capture(repo.dir);
       expect(await runCli(["report"], second.io)).toBe(0);
-      expect(second.stderr()).not.toContain("the index");
+      expect(second.stderr()).not.toContain("caught up");
+      expect(second.stderr()).not.toContain("again");
       expect(second.stderr().trimEnd().split("\n")).toHaveLength(1);
     },
   );

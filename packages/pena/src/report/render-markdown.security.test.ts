@@ -255,7 +255,7 @@ describe.each(HOSTILE.map((h) => [h.slice(0, 30), h] as const))(
       expect(text).toContain(visible);
       // Section names start with an upper-cased first letter.
       expect(text).toContain(Array.from(visible).slice(1).join(""));
-      expect(text).toContain(expectedVisible(`docs/${h}/a b.md:4`));
+      expect(text).toContain(expectedVisible(`docs/${h}/a b.md line 4`));
       // Branch, doc type heading and frontmatter key each show it too.
       expect(text.split(visible).length).toBeGreaterThan(5);
     });
@@ -351,5 +351,59 @@ describe("code spans from repo text", () => {
     expect(codes).toContain("a`|b");
     expect(codes).toContain("x`y");
     expect(codes).toContain(key);
+  });
+});
+
+describe("renderReportMarkdown example link text", () => {
+  it("keeps a crafted path inside one link, with no code, image or HTML", () => {
+    const file = "docs/a](http://e.x) `b` \u001b[31mc.md";
+    const base = hostileReport("plain");
+    const report: HouseStyleReport = {
+      ...base,
+      repo: {
+        ...base.repo,
+        commonSections: [],
+        dimensions: [
+          {
+            ...dimension("heading.case.h1", "title", file),
+            values: [
+              { ...value("title", file), evidence: [{ file, line: 4 }] },
+            ],
+          },
+        ],
+      },
+      docTypes: [],
+    };
+    const markdown = renderReportMarkdown(report);
+    expect(markdown).not.toContain("\u001b");
+    const root = tree(markdown);
+    const urls: string[] = [];
+    const linkTexts: string[] = [];
+    const bad: string[] = [];
+    visit(root, (node) => {
+      if (node.type === "link") {
+        urls.push(node.url);
+        for (const child of node.children) {
+          if (child.type === "text")
+            linkTexts.push(
+              child.value.replaceAll(String.fromCodePoint(0x200b), ""),
+            );
+          else bad.push(`${child.type} inside link`);
+        }
+      }
+      if (
+        node.type === "html" ||
+        node.type === "image" ||
+        node.type === "inlineCode" ||
+        node.type === "emphasis" ||
+        node.type === "strong"
+      )
+        bad.push(node.type);
+    });
+    expect(bad).toEqual([]);
+    expect(urls).toEqual([`${encodedPath(file)}#L4`]);
+    expect(linkTexts).toHaveLength(1);
+    expect(linkTexts[0]).toContain("a](http://e.x) `b` ");
+    expect(linkTexts[0]).toMatch(/c\.md line 4$/);
   });
 });

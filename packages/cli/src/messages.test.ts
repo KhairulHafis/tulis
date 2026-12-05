@@ -198,41 +198,47 @@ describe("notGitRepoMessage", () => {
     expect(notGitRepoMessage(undefined)).toBe(first);
   });
 
-  it("adds git's own words on a second line", () => {
+  it("adds git's own words last, on a second line", () => {
     expect(notGitRepoMessage("detected dubious ownership")).toBe(
-      `${first}\ngit said: detected dubious ownership`,
+      `${first}\nDetails from git: detected dubious ownership`,
     );
   });
 
   it("makes git's words safe", () => {
     const text = notGitRepoMessage(HOSTILE);
-    expect(text).toBe(`${first}\ngit said: ${HOSTILE_SAFE}`);
+    expect(text).toBe(`${first}\nDetails from git: ${HOSTILE_SAFE}`);
   });
 });
 
 describe("noProdRefMessage", () => {
-  it("names the branch and the refs tried, short", () => {
+  const start =
+    "Tulis learns your house style from your prod branch, main, but couldn't find it in this repo.";
+  const advice =
+    'Download it with "git fetch origin main", or name another branch with prodBranch in .tulis/config.yaml.';
+
+  it("names the branch and the refs it looked for, short, last", () => {
     const error = new NoProdRefError("main", [
       "refs/remotes/origin/main",
       "refs/heads/main",
     ]);
     expect(noProdRefMessage(error)).toBe(
-      `Tulis couldn't find the prod branch "main". It tried origin/main and main. Fetch it with "git fetch origin main", or set prodBranch in .tulis/config.yaml.`,
+      `${start} ${advice} (It looked for origin/main and main.)`,
     );
   });
 
   it("joins three refs with commas and 'and'", () => {
     const error = new NoProdRefError("dev", ["refs/a", "refs/heads/b", "c"]);
-    expect(noProdRefMessage(error)).toContain("It tried refs/a, b and c.");
+    expect(noProdRefMessage(error)).toContain(
+      "(It looked for refs/a, b and c.)",
+    );
   });
 
   it("handles one ref and no refs", () => {
     expect(
       noProdRefMessage(new NoProdRefError("dev", ["refs/heads/dev"])),
-    ).toContain("It tried dev.");
-    expect(noProdRefMessage(new NoProdRefError("dev", []))).not.toContain(
-      "It tried",
-    );
+    ).toContain("(It looked for dev.)");
+    const none = noProdRefMessage(new NoProdRefError("main", []));
+    expect(none).toBe(`${start} ${advice}`);
   });
 
   it("makes the branch and refs safe", () => {
@@ -242,7 +248,7 @@ describe("noProdRefMessage", () => {
     ]);
     const text = noProdRefMessage(error);
     expect(text).toBe(
-      `Tulis couldn't find the prod branch "${HOSTILE_SAFE}". It tried ${HOSTILE_SAFE} and origin/${HOSTILE_SAFE}. Fetch it with "git fetch origin ${HOSTILE_SAFE}", or set prodBranch in .tulis/config.yaml.`,
+      `Tulis learns your house style from your prod branch, ${HOSTILE_SAFE}, but couldn't find it in this repo. Download it with "git fetch origin ${HOSTILE_SAFE}", or name another branch with prodBranch in .tulis/config.yaml. (It looked for ${HOSTILE_SAFE} and origin/${HOSTILE_SAFE}.)`,
     );
   });
 });
@@ -266,30 +272,30 @@ describe("teamFileMessage", () => {
     const error = new TeamFileUseError(".tulis/config.yaml", [
       { key: "include", line: 4, message: "Must be a list." },
     ]);
-    expect(teamFileMessage(error)).toBe(
-      "Could not use .tulis/config.yaml.\n  .tulis/config.yaml line 4: Must be a list.",
-    );
+    expect(teamFileMessage(error)).toBe(error.message);
+    expect(teamFileMessage(error)).toContain("Must be a list.");
   });
 });
 
 describe("unexpectedErrorMessage", () => {
+  const start =
+    "Tulis stopped because something went wrong that it didn't expect. Details:";
+
   it("uses an Error's message, never its stack", () => {
     const text = unexpectedErrorMessage(new Error("boom"));
-    expect(text).toBe("Tulis stopped because of an unexpected problem: boom");
-    expect(text).not.toContain("at ");
+    expect(text).toBe(`${start} boom`);
+    expect(text).not.toContain("    at ");
   });
 
   it("uses String() for anything else", () => {
-    expect(unexpectedErrorMessage("plain")).toBe(
-      "Tulis stopped because of an unexpected problem: plain",
-    );
-    expect(unexpectedErrorMessage(42)).toContain(": 42");
-    expect(unexpectedErrorMessage(undefined)).toContain(": undefined");
+    expect(unexpectedErrorMessage("plain")).toBe(`${start} plain`);
+    expect(unexpectedErrorMessage(42)).toContain("Details: 42");
+    expect(unexpectedErrorMessage(undefined)).toContain("Details: undefined");
   });
 
   it("makes the message safe", () => {
     expect(unexpectedErrorMessage(new Error(HOSTILE))).toBe(
-      `Tulis stopped because of an unexpected problem: ${HOSTILE_SAFE}`,
+      `${start} ${HOSTILE_SAFE}`,
     );
     expect(unexpectedErrorMessage(HOSTILE)).toContain(HOSTILE_SAFE);
   });
@@ -300,19 +306,19 @@ describe("indexWarningMessage", () => {
 
   it("words every kind and reason", () => {
     const expected = [
-      `Skipped ${P}: it's a symbolic link, which Tulis doesn't follow.`,
-      `Skipped ${P}: it's a git submodule, which Tulis doesn't read.`,
-      `Skipped ${P}: its name isn't safe to use as a file path.`,
-      `Skipped ${P}: git couldn't read its file name as UTF-8.`,
-      `Skipped ${P}: it's 2.3 MB, over the 1 MB limit (maxFileSize in .tulis/config.yaml).`,
-      `Skipped ${P}: its content isn't in this clone. A partial clone may not have downloaded it.`,
-      `Skipped ${P}: it isn't valid MDX.`,
-      `Skipped ${P}: its Markdown is nested too deeply to read safely.`,
-      `Skipped ${P}: Tulis couldn't read it.`,
-      `Skipped ${P}: it took too long to read. Tulis will try again next time.`,
-      `Some results are missing for ${P}: the shape.title check failed on it.`,
-      `Some results are missing for ${P}: the shape.title check returned 3 results Tulis couldn't use.`,
-      `Some results are missing for ${P}: the shape.title check found 37 more results than Tulis keeps for one doc.`,
+      `Tulis skipped ${P} because it's a link to another file (a symbolic link). Tulis only reads real files.`,
+      `Tulis skipped ${P} because it belongs to another repo inside this one (a git submodule).`,
+      `Tulis skipped ${P} because its name has characters Tulis can't use safely.`,
+      `Tulis skipped ${P} because git couldn't read the characters in its name.`,
+      `Tulis skipped ${P} because it's 2.3 MB, and the limit is 1 MB. You can raise the limit with maxFileSize in .tulis/config.yaml.`,
+      `Tulis skipped ${P} because this copy of the repo doesn't have its content. This happens when a repo is cloned without every file (a partial clone).`,
+      `Tulis skipped ${P} because it has an MDX error.`,
+      `Tulis skipped ${P} because it has lists or quotes nested too deeply to read safely.`,
+      `Tulis skipped ${P} because it couldn't read it.`,
+      `Tulis skipped ${P} because it took too long to read. It will try again next time.`,
+      `Some results for ${P} are missing because one of Tulis's checks hit a problem on it. (Check: shape.title)`,
+      `Some results for ${P} are missing because one of Tulis's checks gave 3 results Tulis couldn't use. (Check: shape.title)`,
+      `Some results for ${P} are missing because one of Tulis's checks found 37 more results than Tulis keeps for one page. (Check: shape.title)`,
     ];
     const actual = warn(P, Math.round(2.3 * MB)).map((w) =>
       indexWarningMessage(w, MB),
@@ -320,34 +326,41 @@ describe("indexWarningMessage", () => {
     expect(actual).toEqual(expected);
   });
 
-  it("adds the position and parser message for invalid MDX", () => {
+  it("adds the position and the MDX reader's words for invalid MDX", () => {
     const base = {
       kind: "skipped-doc",
       path: P,
       reason: "invalid-mdx",
     } as const;
+    const start = `Tulis skipped ${P} because it has an MDX error`;
     const full = indexWarningMessage(
-      { ...base, message: "Unexpected token.", line: 12, column: 4 },
+      { ...base, message: "Unexpected token.", line: 3, column: 4 },
       MB,
     );
     expect(full).toBe(
-      `Skipped ${P} (line 12, column 4): it isn't valid MDX. Unexpected token.`,
+      `${start} on line 3, column 4. The MDX reader said: Unexpected token.`,
     );
     expect(
       indexWarningMessage(
-        { ...base, message: undefined, line: 12, column: undefined },
+        { ...base, message: undefined, line: 3, column: undefined },
         MB,
       ),
-    ).toBe(`Skipped ${P} (line 12): it isn't valid MDX.`);
+    ).toBe(`${start} on line 3.`);
     expect(
       indexWarningMessage(
-        { ...base, message: undefined, line: undefined, column: 4 },
+        { ...base, message: "Oops.", line: undefined, column: 4 },
         MB,
       ),
-    ).toBe(`Skipped ${P} (column 4): it isn't valid MDX.`);
+    ).toBe(`${start}. The MDX reader said: Oops.`);
+    expect(
+      indexWarningMessage(
+        { ...base, message: undefined, line: undefined, column: undefined },
+        MB,
+      ),
+    ).toBe(`${start}.`);
   });
 
-  it("adds the message for a preparation error when given", () => {
+  it("adds the details for a preparation error when given", () => {
     const text = indexWarningMessage(
       {
         kind: "skipped-doc",
@@ -360,22 +373,26 @@ describe("indexWarningMessage", () => {
       MB,
     );
     expect(text).toBe(
-      `Skipped ${P}: Tulis couldn't read it. Bad front matter.`,
+      `Tulis skipped ${P} because it couldn't read it. Details: Bad front matter.`,
     );
   });
 
-  it("pluralises extractor results", () => {
+  it("pluralises extractor results, with the check last", () => {
     const base = {
       kind: "extractor-problem",
       path: P,
-      extractorId: "x",
+      extractorId: "headings",
     } as const;
     expect(
       indexWarningMessage({ ...base, problem: "bad-finding", count: 1 }, MB),
-    ).toContain("returned 1 result Tulis");
+    ).toBe(
+      `Some results for ${P} are missing because one of Tulis's checks gave 1 result Tulis couldn't use. (Check: headings)`,
+    );
     expect(
       indexWarningMessage({ ...base, problem: "too-many", count: 1 }, MB),
-    ).toContain("found 1 more result than");
+    ).toBe(
+      `Some results for ${P} are missing because one of Tulis's checks found 1 more result than Tulis keeps for one page. (Check: headings)`,
+    );
     expect(
       indexWarningMessage({ ...base, problem: "too-many", count: 1234 }, MB),
     ).toContain("found 1,234 more results than");
@@ -386,7 +403,7 @@ describe("indexWarningMessage", () => {
       { kind: "too-large", path: P, size: 12800 },
       2048,
     );
-    expect(text).toContain("it's 12.5 KB, over the 2 KB limit");
+    expect(text).toContain("it's 12.5 KB, and the limit is 2 KB.");
   });
 
   it("makes paths, ids and parser messages safe in every kind", () => {
@@ -423,6 +440,23 @@ describe("indexWarningMessage", () => {
     }
   });
 
+  it("makes the parser message safe on its own", () => {
+    const text = indexWarningMessage(
+      {
+        kind: "skipped-doc",
+        path: P,
+        reason: "invalid-mdx",
+        message: HOSTILE,
+        line: undefined,
+        column: undefined,
+      },
+      MB,
+    );
+    expect(text).toBe(
+      `Tulis skipped ${P} because it has an MDX error. The MDX reader said: ${HOSTILE_SAFE}`,
+    );
+  });
+
   it("cuts a long path at 300 characters", () => {
     const text = indexWarningMessage(
       { kind: "missing-blob", path: "p".repeat(400) },
@@ -436,16 +470,21 @@ describe("indexWarningMessage", () => {
 describe("moreWarningsMessage", () => {
   it("pluralises and adds commas", () => {
     expect(moreWarningsMessage(1234)).toBe(
-      "...and 1,234 more warnings not shown.",
+      "There are 1,234 more warnings like these that Tulis didn't show.",
     );
-    expect(moreWarningsMessage(1)).toBe("...and 1 more warning not shown.");
+    expect(moreWarningsMessage(12)).toBe(
+      "There are 12 more warnings like these that Tulis didn't show.",
+    );
+    expect(moreWarningsMessage(1)).toBe(
+      "There is 1 more warning like these that Tulis didn't show.",
+    );
   });
 });
 
 describe("unmatchedDisabledMessage", () => {
-  it("names the id in double quotes", () => {
-    expect(unmatchedDisabledMessage("ids")).toBe(
-      `.tulis/variants.yaml switches off a group that doesn't exist: "ids". Check the id against the seeded list.`,
+  it("names the group in double quotes", () => {
+    expect(unmatchedDisabledMessage("x")).toBe(
+      `.tulis/variants.yaml turns off a word group called "x", but Tulis has no group with that name, so that line does nothing. Check the spelling against Tulis's built-in word groups.`,
     );
   });
 
@@ -456,15 +495,24 @@ describe("unmatchedDisabledMessage", () => {
 
 describe("progressMessage", () => {
   it("shows done and total with commas", () => {
-    expect(progressMessage({ done: 240, total: 1727 })).toBe(
-      "Reading docs 240 / 1,727",
+    expect(progressMessage({ done: 1234, total: 4083 })).toBe(
+      "Reading your docs: 1,234 of 4,083",
     );
-    expect(progressMessage({ done: 0, total: 0 })).toBe("Reading docs 0 / 0");
+    expect(progressMessage({ done: 0, total: 0 })).toBe(
+      "Reading your docs: 0 of 0",
+    );
   });
 });
 
 describe("indexSummaryMessage", () => {
-  it("summarises the run", () => {
+  const NOTHING_LEFT_OUT = {
+    tooLarge: 0,
+    missing: 0,
+    sameContent: 0,
+    skipped: 0,
+  };
+
+  it("summarises the run in up to four sentences", () => {
     expect(
       indexSummaryMessage({
         prod: PROD,
@@ -473,130 +521,138 @@ describe("indexSummaryMessage", () => {
         elapsedMs: 11300,
       }),
     ).toBe(
-      "Indexed 1,727 docs from origin/main at 9f2c1e4 (prod as of 3 days ago) in 11.3 s: 1,716 read, 7 reused from the cache, 1 too large, 1 missing, 2 with the same content as another doc. 3 of these docs were skipped.",
+      "Tulis read 1,727 docs from your prod branch, main, as it was 3 days ago. 1,716 were read fresh and 7 were reused from the last run. 1 was too large, 1 is missing from this copy of the repo, 2 are copies of another doc and 3 were skipped. Took 11.3 s (origin/main, commit 9f2c1e4).",
     );
   });
 
-  it("matches the GitLab numbers", () => {
+  it("words the left-out sentence in the plural", () => {
     const text = indexSummaryMessage({
       prod: PROD,
       prodAge: "3 days ago",
       stats: {
-        docs: 3159,
-        blobs: 3156,
-        fromCache: 0,
-        analysed: 3155,
-        skipped: 0,
-        nonEnglish: 0,
-        tooLarge: 1,
-        missing: 0,
-        sameContent: 3,
-      },
-      elapsedMs: 46700,
-    });
-    expect(text).toBe(
-      "Indexed 3,159 docs from origin/main at 9f2c1e4 (prod as of 3 days ago) in 46.7 s: 3,155 read, 0 reused from the cache, 1 too large, 3 with the same content as another doc.",
-    );
-  });
-
-  it("says one doc was skipped, and many were", () => {
-    const base = { prod: PROD, prodAge: "today", elapsedMs: 0 };
-    const stats = { ...STATS, tooLarge: 0, missing: 0, sameContent: 0 };
-    expect(
-      indexSummaryMessage({ ...base, stats: { ...stats, skipped: 1 } }),
-    ).toMatch(/cache\. 1 of these docs was skipped\.$/);
-    expect(
-      indexSummaryMessage({ ...base, stats: { ...stats, skipped: 1200 } }),
-    ).toMatch(/cache\. 1,200 of these docs were skipped\.$/);
-  });
-
-  it("shows only read and reused when there is nothing else", () => {
-    const text = indexSummaryMessage({
-      prod: PROD,
-      prodAge: "today",
-      stats: {
         ...STATS,
-        tooLarge: 0,
-        missing: 0,
-        sameContent: 0,
-        skipped: 0,
+        tooLarge: 2,
+        missing: 1,
+        sameContent: 5,
+        skipped: 3,
       },
       elapsedMs: 0,
     });
-    expect(text.endsWith(": 1,716 read, 7 reused from the cache.")).toBe(true);
+    expect(text).toContain(
+      "2 were too large, 1 is missing from this copy of the repo, 5 are copies of another doc and 3 were skipped.",
+    );
   });
 
-  it("uses the singular for one doc and a short local ref", () => {
+  it("words each left-out part in the singular and the plural", () => {
+    const base = { prod: PROD, prodAge: "today", elapsedMs: 0 };
+    const sentence = (counts: Partial<typeof NOTHING_LEFT_OUT>): string => {
+      const text = indexSummaryMessage({
+        ...base,
+        stats: { ...STATS, ...NOTHING_LEFT_OUT, ...counts },
+      });
+      return text.split(" Took ")[0]?.split("last run. ")[1] ?? "";
+    };
+    expect(sentence({ tooLarge: 1 })).toBe("1 was too large.");
+    expect(sentence({ tooLarge: 1200 })).toBe("1,200 were too large.");
+    expect(sentence({ missing: 1 })).toBe(
+      "1 is missing from this copy of the repo.",
+    );
+    expect(sentence({ missing: 2 })).toBe(
+      "2 are missing from this copy of the repo.",
+    );
+    expect(sentence({ sameContent: 1 })).toBe("1 is a copy of another doc.");
+    expect(sentence({ sameContent: 5 })).toBe("5 are copies of another doc.");
+    expect(sentence({ skipped: 1 })).toBe("1 was skipped.");
+    expect(sentence({ skipped: 1200 })).toBe("1,200 were skipped.");
+  });
+
+  it("leaves the left-out sentence out when every count is 0", () => {
+    const text = indexSummaryMessage({
+      prod: PROD,
+      prodAge: "today",
+      stats: { ...STATS, ...NOTHING_LEFT_OUT },
+      elapsedMs: 0,
+    });
+    expect(text).toBe(
+      "Tulis read 1,727 docs from your prod branch, main, as it was today. 1,716 were read fresh and 7 were reused from the last run. Took 0.0 s (origin/main, commit 9f2c1e4).",
+    );
+  });
+
+  it("uses the singular for one doc, and leaves out the ref when it is the branch", () => {
     const text = indexSummaryMessage({
       prod: { ...PROD, ref: "refs/heads/main", source: "local" },
       prodAge: "today",
       stats: {
         ...STATS,
+        ...NOTHING_LEFT_OUT,
         docs: 1,
         analysed: 1,
-        fromCache: 0,
-        skipped: 0,
-        tooLarge: 0,
-        missing: 0,
-        sameContent: 0,
+        fromCache: 1,
       },
       elapsedMs: 40,
     });
     expect(text).toBe(
-      "Indexed 1 doc from main at 9f2c1e4 (prod as of today) in 0.0 s: 1 read, 0 reused from the cache.",
+      "Tulis read 1 doc from your prod branch, main, as it was today. 1 was read fresh and 1 was reused from the last run. Took 0.0 s (commit 9f2c1e4).",
     );
   });
 
-  it("makes the ref safe", () => {
+  it("makes the branch, the ref and the commit safe", () => {
     const text = indexSummaryMessage({
-      prod: { ...PROD, ref: `refs/heads/${HOSTILE}` },
+      prod: {
+        ...PROD,
+        branch: HOSTILE,
+        ref: `refs/heads/other-${HOSTILE}`,
+        commit: `${ESC}[31m\nabcdef`,
+      },
       prodAge: "today",
       stats: STATS,
       elapsedMs: 0,
     });
-    expect(text).toContain(`from ${HOSTILE_SAFE} at`);
-  });
-
-  it("makes the commit safe", () => {
-    const text = indexSummaryMessage({
-      prod: { ...PROD, commit: `${ESC}[31m\nabcdef` },
-      prodAge: "today",
-      stats: STATS,
-      elapsedMs: 0,
-    });
-    expect(text).toContain("at ?[31m?a (prod");
+    expect(text).toContain(`prod branch, ${HOSTILE_SAFE}, as it was`);
+    expect(text).toContain(`(other-${HOSTILE_SAFE}, commit ?[31m?a).`);
+    expect(hasUnsafeCharacter(text)).toBe(false);
   });
 });
 
 describe("refreshMessage", () => {
   it("says nothing when unchanged", () => {
-    expect(refreshMessage("unchanged", STATS)).toBeUndefined();
+    expect(refreshMessage("unchanged", STATS, "main")).toBeUndefined();
   });
 
   it("describes an incremental update", () => {
     expect(
-      refreshMessage("incremental", {
-        ...STATS,
-        analysed: 20,
-        fromCache: 1707,
-      }),
-    ).toBe("Updated the index: 20 docs read, 1,707 reused from the cache.");
+      refreshMessage(
+        "incremental",
+        { ...STATS, analysed: 20, fromCache: 1707 },
+        "main",
+      ),
+    ).toBe(
+      "Tulis caught up with main: it read 20 docs that changed and reused 1,707 from the last run.",
+    );
+    expect(
+      refreshMessage("incremental", { ...STATS, analysed: 1 }, "main"),
+    ).toContain("it read 1 doc that changed and");
   });
 
   it("describes a full build", () => {
-    expect(refreshMessage("full", STATS)).toBe(
-      "Built the index: 1,716 docs read, 7 reused from the cache.",
+    expect(refreshMessage("full", STATS, "main")).toBe(
+      "Tulis read all your docs on main again: 1,716 read, 7 reused from the last run.",
     );
-    expect(refreshMessage("full", { ...STATS, analysed: 1 })).toContain(
-      "1 doc read,",
-    );
+  });
+
+  it("makes the branch safe", () => {
+    for (const freshness of ["incremental", "full"] as const) {
+      const text = refreshMessage(freshness, STATS, HOSTILE);
+      expect(text).toContain(HOSTILE_SAFE);
+      expect(hasUnsafeCharacter(text ?? "")).toBe(false);
+    }
   });
 });
 
 describe("cacheRebuiltMessage", () => {
   it("is a fixed sentence", () => {
     expect(cacheRebuiltMessage()).toBe(
-      "Tulis started a new cache, so every doc is read this time.",
+      "Tulis had nothing saved from an earlier run that it could use, so it read every doc this time.",
     );
   });
 });
@@ -610,19 +666,19 @@ describe("prunedMessage", () => {
 
   it("sums the three counts", () => {
     expect(prunedMessage({ manifests: 2, savedIndexes: 3, blobs: 7 })).toBe(
-      "Cleaned up 12 old cache files.",
+      "Tulis deleted 12 saved files it no longer needs.",
     );
     expect(prunedMessage({ manifests: 0, savedIndexes: 0, blobs: 1 })).toBe(
-      "Cleaned up 1 old cache file.",
+      "Tulis deleted 1 saved file it no longer needs.",
     );
     expect(prunedMessage({ manifests: 0, savedIndexes: 0, blobs: 1500 })).toBe(
-      "Cleaned up 1,500 old cache files.",
+      "Tulis deleted 1,500 saved files it no longer needs.",
     );
   });
 });
 
 describe("reportSummaryMessage", () => {
-  it("counts conventions and dimensions with no clear convention", () => {
+  it("words the run, with the split sentence when some have no clear style", () => {
     const dimensions = [
       ...Array.from({ length: 4 }, (_, i) =>
         dimension(`d${String(i)}`, "no-clear-convention"),
@@ -634,31 +690,51 @@ describe("reportSummaryMessage", () => {
       reportSummaryMessage({
         report: makeReport(23, dimensions),
         prodAge: "3 days ago",
-        elapsedMs: 600,
+        elapsedMs: 1200,
       }),
     ).toBe(
-      "Report from 1,727 docs at origin/main (9f2c1e4, prod as of 3 days ago) in 0.6 s: 23 conventions, 4 with no clear convention.",
+      "Tulis found 23 conventions in 1,727 docs on main, as it was 3 days ago. For 4 more, your docs are split, so there's no clear style. Took 1.2 s (origin/main, commit 9f2c1e4).",
     );
   });
 
-  it("uses the singular and handles zero", () => {
+  it("uses the singular, and leaves out the split sentence at zero", () => {
     const text = reportSummaryMessage({
       report: makeReport(1, [], 1),
       prodAge: "today",
       elapsedMs: 0,
     });
     expect(text).toBe(
-      "Report from 1 doc at origin/main (9f2c1e4, prod as of today) in 0.0 s: 1 convention, 0 with no clear convention.",
+      "Tulis found 1 convention in 1 doc on main, as it was today. Took 0.0 s (origin/main, commit 9f2c1e4).",
     );
   });
 
-  it("makes the ref and commit safe", () => {
+  it("says 'For 1 more' for one split", () => {
+    const text = reportSummaryMessage({
+      report: makeReport(2, [dimension("a", "no-clear-convention")]),
+      prodAge: "today",
+      elapsedMs: 0,
+    });
+    expect(text).toContain("For 1 more, your docs are split,");
+  });
+
+  it("leaves out the ref when it is the branch", () => {
+    const base = makeReport(0, []);
+    const report: HouseStyleReport = {
+      ...base,
+      prod: { ...base.prod, ref: "refs/heads/main" },
+    };
+    expect(
+      reportSummaryMessage({ report, prodAge: "today", elapsedMs: 0 }),
+    ).toMatch(/ Took 0\.0 s \(commit 9f2c1e4\)\.$/);
+  });
+
+  it("makes the branch, the ref and the commit safe", () => {
     const base = makeReport(0, []);
     const report: HouseStyleReport = {
       ...base,
       prod: {
-        branch: "main",
-        ref: `refs/heads/${HOSTILE}`,
+        branch: HOSTILE,
+        ref: `refs/heads/other-${HOSTILE}`,
         commit: `${ESC}[31m\nabcdef`,
         committedAt: "2026-11-26T10:00:00Z",
       },
@@ -668,7 +744,9 @@ describe("reportSummaryMessage", () => {
       prodAge: "today",
       elapsedMs: 0,
     });
-    expect(text).toContain(`at ${HOSTILE_SAFE} (?[31m?a, prod`);
+    expect(text).toContain(`docs on ${HOSTILE_SAFE}, as it was`);
+    expect(text).toContain(`(other-${HOSTILE_SAFE}, commit ?[31m?a).`);
+    expect(hasUnsafeCharacter(text)).toBe(false);
   });
 });
 

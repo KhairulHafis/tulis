@@ -61,14 +61,14 @@ export function notGitRepoMessage(gitSaid: string | undefined): string {
   if (gitSaid === undefined) {
     return first;
   }
-  return `${first}\ngit said: ${toSafeText(gitSaid, REF_OPTIONS)}`;
+  return `${first}\nDetails from git: ${toSafeText(gitSaid, REF_OPTIONS)}`;
 }
 
 export function noProdRefMessage(error: NoProdRefError): string {
   const branch = toSafeText(error.branch);
   const tried = joinNames(error.triedRefs.map((ref) => safeRef(ref)));
-  const triedSentence = tried === "" ? "" : ` It tried ${tried}.`;
-  return `Tulis couldn't find the prod branch "${branch}".${triedSentence} Fetch it with "git fetch origin ${branch}", or set prodBranch in .tulis/config.yaml.`;
+  const triedSentence = tried === "" ? "" : ` (It looked for ${tried}.)`;
+  return `Tulis learns your house style from your prod branch, ${branch}, but couldn't find it in this repo. Download it with "git fetch origin ${branch}", or name another branch with prodBranch in .tulis/config.yaml.${triedSentence}`;
 }
 
 export function gitMissingMessage(error: GitSetupError): string {
@@ -82,27 +82,25 @@ export function teamFileMessage(error: TeamFileUseError): string {
 
 export function unexpectedErrorMessage(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error);
-  return `Tulis stopped because of an unexpected problem: ${toSafeText(text)}`;
+  return `Tulis stopped because something went wrong that it didn't expect. Details: ${toSafeText(text)}`;
 }
 
-/** " <message>" when there is a message, otherwise nothing. */
-function messageSuffix(message: string | undefined): string {
-  return message === undefined ? "" : ` ${toSafeText(message)}`;
+/** " <label> <message>" when there is a message, otherwise nothing. */
+function messageSentence(label: string, message: string | undefined): string {
+  return message === undefined ? "" : ` ${label} ${toSafeText(message)}`;
 }
 
-/** " (line 12, column 4)" for the parts given, otherwise nothing. */
+/** " on line 12, column 4" for the parts given; a column alone shows nothing. */
 function positionPart(
   line: number | undefined,
   column: number | undefined,
 ): string {
-  const parts: string[] = [];
-  if (line !== undefined) {
-    parts.push(`line ${formatCount(line)}`);
+  if (line === undefined) {
+    return "";
   }
-  if (column !== undefined) {
-    parts.push(`column ${formatCount(column)}`);
-  }
-  return parts.length === 0 ? "" : ` (${parts.join(", ")})`;
+  const columnPart =
+    column === undefined ? "" : `, column ${formatCount(column)}`;
+  return ` on line ${formatCount(line)}${columnPart}`;
 }
 
 type WarningOf<K extends IndexWarning["kind"]> = Extract<
@@ -114,13 +112,14 @@ function skippedEntryMessage(
   path: string,
   warning: WarningOf<"skipped-entry">,
 ): string {
+  const start = `Tulis skipped ${path} because`;
   switch (warning.reason) {
     case "symlink":
-      return `Skipped ${path}: it's a symbolic link, which Tulis doesn't follow.`;
+      return `${start} it's a link to another file (a symbolic link). Tulis only reads real files.`;
     case "submodule":
-      return `Skipped ${path}: it's a git submodule, which Tulis doesn't read.`;
+      return `${start} it belongs to another repo inside this one (a git submodule).`;
     case "unsafe-path":
-      return `Skipped ${path}: its name isn't safe to use as a file path.`;
+      return `${start} its name has characters Tulis can't use safely.`;
   }
 }
 
@@ -128,15 +127,16 @@ function skippedDocMessage(
   path: string,
   warning: WarningOf<"skipped-doc">,
 ): string {
+  const start = `Tulis skipped ${path} because`;
   switch (warning.reason) {
     case "invalid-mdx":
-      return `Skipped ${path}${positionPart(warning.line, warning.column)}: it isn't valid MDX.${messageSuffix(warning.message)}`;
+      return `${start} it has an MDX error${positionPart(warning.line, warning.column)}.${messageSentence("The MDX reader said:", warning.message)}`;
     case "too-deep":
-      return `Skipped ${path}: its Markdown is nested too deeply to read safely.`;
+      return `${start} it has lists or quotes nested too deeply to read safely.`;
     case "preparation-error":
-      return `Skipped ${path}: Tulis couldn't read it.${messageSuffix(warning.message)}`;
+      return `${start} it couldn't read it.${messageSentence("Details:", warning.message)}`;
     case "time-limit":
-      return `Skipped ${path}: it took too long to read. Tulis will try again next time.`;
+      return `${start} it took too long to read. It will try again next time.`;
   }
 }
 
@@ -144,14 +144,15 @@ function extractorProblemMessage(
   path: string,
   warning: WarningOf<"extractor-problem">,
 ): string {
-  const prefix = `Some results are missing for ${path}: the ${toSafeText(warning.extractorId)} check`;
+  const start = `Some results for ${path} are missing because one of Tulis's checks`;
+  const check = `(Check: ${toSafeText(warning.extractorId)})`;
   switch (warning.problem) {
     case "threw":
-      return `${prefix} failed on it.`;
+      return `${start} hit a problem on it. ${check}`;
     case "bad-finding":
-      return `${prefix} returned ${formatPlural(warning.count, "result")} Tulis couldn't use.`;
+      return `${start} gave ${formatPlural(warning.count, "result")} Tulis couldn't use. ${check}`;
     case "too-many":
-      return `${prefix} found ${formatPlural(warning.count, "more result")} than Tulis keeps for one doc.`;
+      return `${start} found ${formatPlural(warning.count, "more result")} than Tulis keeps for one page. ${check}`;
   }
 }
 
@@ -160,15 +161,16 @@ export function indexWarningMessage(
   maxFileSize: number,
 ): string {
   const path = safePath(warning.path);
+  const start = `Tulis skipped ${path} because`;
   switch (warning.kind) {
     case "skipped-entry":
       return skippedEntryMessage(path, warning);
     case "undecodable-name":
-      return `Skipped ${path}: git couldn't read its file name as UTF-8.`;
+      return `${start} git couldn't read the characters in its name.`;
     case "too-large":
-      return `Skipped ${path}: it's ${formatSize(warning.size)}, over the ${formatSize(maxFileSize)} limit (maxFileSize in .tulis/config.yaml).`;
+      return `${start} it's ${formatSize(warning.size)}, and the limit is ${formatSize(maxFileSize)}. You can raise the limit with maxFileSize in .tulis/config.yaml.`;
     case "missing-blob":
-      return `Skipped ${path}: its content isn't in this clone. A partial clone may not have downloaded it.`;
+      return `${start} this copy of the repo doesn't have its content. This happens when a repo is cloned without every file (a partial clone).`;
     case "skipped-doc":
       return skippedDocMessage(path, warning);
     case "extractor-problem":
@@ -177,15 +179,55 @@ export function indexWarningMessage(
 }
 
 export function moreWarningsMessage(count: number): string {
-  return `...and ${formatPlural(count, "more warning")} not shown.`;
+  if (count === 1) {
+    return "There is 1 more warning like these that Tulis didn't show.";
+  }
+  return `There are ${formatCount(count)} more warnings like these that Tulis didn't show.`;
 }
 
 export function unmatchedDisabledMessage(id: string): string {
-  return `.tulis/variants.yaml switches off a group that doesn't exist: "${toSafeText(id)}". Check the id against the seeded list.`;
+  return `.tulis/variants.yaml turns off a word group called "${toSafeText(id)}", but Tulis has no group with that name, so that line does nothing. Check the spelling against Tulis's built-in word groups.`;
 }
 
 export function progressMessage(progress: IndexProgress): string {
-  return `Reading docs ${formatCount(progress.done)} / ${formatCount(progress.total)}`;
+  return `Reading your docs: ${formatCount(progress.done)} of ${formatCount(progress.total)}`;
+}
+
+/** "Took 1.2 s (commit dbf97d4)", with the ref too when it isn't the branch. */
+function tookSentence(
+  prod: { readonly branch: string; readonly ref: string; commit: string },
+  elapsedMs: number,
+): string {
+  const refPart =
+    shortRef(prod.ref) === prod.branch ? "" : `${safeRef(prod.ref)}, `;
+  return `Took ${formatSeconds(elapsedMs)} (${refPart}commit ${toSafeText(shortCommit(prod.commit))}).`;
+}
+
+/** "1 was" or "3 were". */
+function countWas(n: number): string {
+  return `${formatCount(n)} ${n === 1 ? "was" : "were"}`;
+}
+
+/** The sentence about docs that were not read normally, or undefined when none. */
+function leftOutSentence(stats: IndexStats): string | undefined {
+  const parts: string[] = [];
+  if (stats.tooLarge > 0) {
+    parts.push(`${countWas(stats.tooLarge)} too large`);
+  }
+  if (stats.missing > 0) {
+    const verb = stats.missing === 1 ? "is" : "are";
+    parts.push(
+      `${formatCount(stats.missing)} ${verb} missing from this copy of the repo`,
+    );
+  }
+  if (stats.sameContent > 0) {
+    const copies = stats.sameContent === 1 ? "is a copy" : "are copies";
+    parts.push(`${formatCount(stats.sameContent)} ${copies} of another doc`);
+  }
+  if (stats.skipped > 0) {
+    parts.push(`${countWas(stats.skipped)} skipped`);
+  }
+  return parts.length === 0 ? undefined : `${joinNames(parts)}.`;
 }
 
 export interface IndexSummaryInput {
@@ -198,42 +240,35 @@ export interface IndexSummaryInput {
 
 export function indexSummaryMessage(input: IndexSummaryInput): string {
   const { prod, prodAge, stats, elapsedMs } = input;
-  const parts = [
-    `${formatCount(stats.analysed)} read`,
-    `${formatCount(stats.fromCache)} reused from the cache`,
+  const branch = toSafeText(prod.branch, REF_OPTIONS);
+  const sentences = [
+    `Tulis read ${formatPlural(stats.docs, "doc")} from your prod branch, ${branch}, as it was ${prodAge}.`,
+    `${countWas(stats.analysed)} read fresh and ${countWas(stats.fromCache)} reused from the last run.`,
+    leftOutSentence(stats),
+    tookSentence(prod, elapsedMs),
   ];
-  if (stats.tooLarge > 0)
-    parts.push(`${formatCount(stats.tooLarge)} too large`);
-  if (stats.missing > 0) parts.push(`${formatCount(stats.missing)} missing`);
-  if (stats.sameContent > 0) {
-    parts.push(
-      `${formatCount(stats.sameContent)} with the same content as another doc`,
-    );
-  }
-  const skipped =
-    stats.skipped > 0
-      ? ` ${formatCount(stats.skipped)} of these docs ${stats.skipped === 1 ? "was" : "were"} skipped.`
-      : "";
-  return `Indexed ${formatPlural(stats.docs, "doc")} from ${safeRef(prod.ref)} at ${toSafeText(shortCommit(prod.commit))} (prod as of ${prodAge}) in ${formatSeconds(elapsedMs)}: ${parts.join(", ")}.${skipped}`;
+  return sentences.filter((sentence) => sentence !== undefined).join(" ");
 }
 
 export function refreshMessage(
   freshness: IndexFreshness,
   stats: IndexStats,
+  branch: string,
 ): string | undefined {
-  const counts = `${formatPlural(stats.analysed, "doc")} read, ${formatCount(stats.fromCache)} reused from the cache.`;
+  const name = toSafeText(branch, REF_OPTIONS);
+  const reused = `${formatCount(stats.fromCache)} from the last run`;
   switch (freshness) {
     case "unchanged":
       return undefined;
     case "incremental":
-      return `Updated the index: ${counts}`;
+      return `Tulis caught up with ${name}: it read ${formatPlural(stats.analysed, "doc")} that changed and reused ${reused}.`;
     case "full":
-      return `Built the index: ${counts}`;
+      return `Tulis read all your docs on ${name} again: ${formatCount(stats.analysed)} read, ${formatCount(stats.fromCache)} reused from the last run.`;
   }
 }
 
 export function cacheRebuiltMessage(): string {
-  return "Tulis started a new cache, so every doc is read this time.";
+  return "Tulis had nothing saved from an earlier run that it could use, so it read every doc this time.";
 }
 
 export function prunedMessage(pruned: PruneResult): string | undefined {
@@ -241,7 +276,7 @@ export function prunedMessage(pruned: PruneResult): string | undefined {
   if (total === 0) {
     return undefined;
   }
-  return `Cleaned up ${formatPlural(total, "old cache file")}.`;
+  return `Tulis deleted ${formatPlural(total, "saved file")} it no longer needs.`;
 }
 
 export interface ReportSummaryInput {
@@ -255,7 +290,15 @@ export function reportSummaryMessage(input: ReportSummaryInput): string {
   const noClear = report.repo.dimensions.filter(
     (dimension) => dimension.status === "no-clear-convention",
   ).length;
-  return `Report from ${formatPlural(report.totals.analysedDocs, "doc")} at ${safeRef(report.prod.ref)} (${toSafeText(shortCommit(report.prod.commit))}, prod as of ${prodAge}) in ${formatSeconds(elapsedMs)}: ${formatPlural(report.conventionCount, "convention")}, ${formatCount(noClear)} with no clear convention.`;
+  const branch = toSafeText(report.prod.branch, REF_OPTIONS);
+  const sentences = [
+    `Tulis found ${formatPlural(report.conventionCount, "convention")} in ${formatPlural(report.totals.analysedDocs, "doc")} on ${branch}, as it was ${prodAge}.`,
+    noClear > 0
+      ? `For ${formatCount(noClear)} more, your docs are split, so there's no clear style.`
+      : undefined,
+    tookSentence(report.prod, elapsedMs),
+  ];
+  return sentences.filter((sentence) => sentence !== undefined).join(" ");
 }
 
 export function missingFolderMessage(): string {

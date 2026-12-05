@@ -1,4 +1,9 @@
-import { Command, CommanderError, Option } from "commander";
+import {
+  Command,
+  CommanderError,
+  Option,
+  type OutputConfiguration,
+} from "commander";
 import type { CliIo } from "./cli-io.js";
 import { runCheckCommand } from "./commands/check-command.js";
 import type { CheckFormat, CheckScopeOption } from "./commands/check-result.js";
@@ -9,6 +14,7 @@ import {
   type ReportFormat,
 } from "./commands/report-command.js";
 import { errorMessage } from "./error-message.js";
+import { usageErrorMessage } from "./usage-messages.js";
 import { readCliVersion } from "./version.js";
 
 const USAGE_ERROR_EXIT_CODE = 2;
@@ -27,6 +33,34 @@ function toFormat(value: string | undefined): ReportFormat {
   return value === "json" ? "json" : "markdown";
 }
 
+const REPORT_FORMATS = ["markdown", "json"] as const;
+const CHECK_SCOPES = ["changed", "file"] as const;
+const CHECK_FORMATS = ["text", "json"] as const;
+
+/** Writes commander's help and errors to our streams, with errors in plain words. */
+function outputFor(
+  io: CliIo,
+  commandPath: string,
+  choices: Readonly<Record<string, readonly string[]>>,
+): OutputConfiguration {
+  return {
+    writeOut: (text) => {
+      io.stdout.write(text);
+    },
+    writeErr: (text) => {
+      io.stderr.write(text);
+    },
+    outputError: (text, write) => {
+      write(usageErrorMessage(text, { commandPath, choices }));
+    },
+  };
+}
+
+/** Help lists an option's description as we wrote it, without commander's suffix. */
+const PLAIN_HELP = {
+  optionDescription: (option: Option) => option.description,
+};
+
 function buildProgram(
   io: CliIo,
   version: string,
@@ -37,16 +71,12 @@ function buildProgram(
   program
     .name("tulis")
     .description("Learns your docs' house style from git.")
-    .version(version, "-V, --version")
+    .version(version, "-V, --version", "Show the Tulis version.")
+    .helpOption("-h, --help", "Show this help.")
+    .helpCommand("help [command]", "Show help for a command.")
     .exitOverride()
-    .configureOutput({
-      writeOut: (text) => {
-        io.stdout.write(text);
-      },
-      writeErr: (text) => {
-        io.stderr.write(text);
-      },
-    });
+    .configureHelp(PLAIN_HELP)
+    .configureOutput(outputFor(io, "tulis", {}));
 
   const start = (): CommandInput => ({
     io,
@@ -63,7 +93,9 @@ function buildProgram(
 
   program
     .command("index")
-    .description("Rebuild the index of your prod branch's docs.")
+    .description("Read every doc on your prod branch again, from scratch.")
+    .helpOption("-h, --help", "Show this help.")
+    .configureOutput(outputFor(io, "tulis index", {}))
     .action(async () => {
       const input = start();
       await guarded(() => runIndexCommand(input));
@@ -71,10 +103,17 @@ function buildProgram(
 
   const report = program
     .command("report")
-    .description("Print the house style report.")
+    .description("Show the house style Tulis learned from your docs.")
+    .helpOption("-h, --help", "Show this help.")
+    .configureOutput(
+      outputFor(io, "tulis report", { "--format": REPORT_FORMATS }),
+    )
     .addOption(
-      new Option("--format <format>", "Report format: markdown or json.")
-        .choices(["markdown", "json"])
+      new Option(
+        "--format <format>",
+        "Report format: markdown (the default) or json.",
+      )
+        .choices(REPORT_FORMATS)
         .default("markdown"),
     );
   report.action(async () => {
@@ -86,18 +125,28 @@ function buildProgram(
   const check = program
     .command("check")
     .description("Check one page against your house style.")
+    .helpOption("-h, --help", "Show this help.")
+    .configureOutput(
+      outputFor(io, "tulis check", {
+        "--scope": CHECK_SCOPES,
+        "--format": CHECK_FORMATS,
+      }),
+    )
     .argument("<file>", "The Markdown page to check.")
     .addOption(
       new Option(
         "--scope <scope>",
-        "Which lines to check: changed (only the lines you changed) or file (the whole page).",
+        "Which lines to check: changed (only the lines you changed, the default) or file (the whole page).",
       )
-        .choices(["changed", "file"])
+        .choices(CHECK_SCOPES)
         .default("changed"),
     )
     .addOption(
-      new Option("--format <format>", "Output format: text or json.")
-        .choices(["text", "json"])
+      new Option(
+        "--format <format>",
+        "Output format: text (the default) or json.",
+      )
+        .choices(CHECK_FORMATS)
         .default("text"),
     );
   check.action(async (file: string) => {

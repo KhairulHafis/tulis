@@ -25,7 +25,7 @@ const MAX_DOC_TYPE_ROWS = 50;
 /** Most evidence links in one row cell per value (the JSON keeps more). */
 const MAX_EVIDENCE_LINKS = 3;
 const TABLE_HEADER = [
-  "| Convention | Result | Share | Uses | Docs | Evidence |",
+  "| What | Your house style | Share | Uses | Docs | Examples |",
   "| --- | --- | --- | --- | --- | --- |",
 ];
 
@@ -78,7 +78,7 @@ function evidenceLinks(value: ReportValue | undefined): string[] {
     .slice(0, MAX_EVIDENCE_LINKS)
     .map((pointer) =>
       markdownLink(
-        `${pointer.file}:${String(pointer.line)}`,
+        `${pointer.file} line ${String(pointer.line)}`,
         pointer.file,
         pointer.line,
       ),
@@ -99,14 +99,14 @@ function conventionRow(dimension: ReportDimension, threshold: number): string {
   if (dimension.status === "convention") {
     result =
       dimension.winner === undefined
-        ? "No clear convention"
+        ? "No clear style"
         : valueLabel(name, dimension.winner, top?.spelling);
     evidence = evidenceLinks(top);
   } else if (dimension.status === "too-few-docs") {
-    result = "Too few docs";
+    result = "Not enough docs to tell";
   } else {
     const shown = [first, second].flatMap((v) => (v ? [v] : []));
-    result = "No clear convention";
+    result = "No clear style";
     if (shown.length > 0) {
       const parts = shown.map(
         (v) =>
@@ -157,25 +157,24 @@ function assignedBy(
   if (docType.assignedBy.frontmatter > 0) {
     const key =
       frontmatterKey === undefined
-        ? ""
-        : ` ${escapeMarkdownText(frontmatterKey)}`;
-    parts.push(
-      `frontmatter${key} (${formatCount(docType.assignedBy.frontmatter)})`,
-    );
+        ? "A field at the top of the page"
+        : `The "${escapeMarkdownText(frontmatterKey)}" field at the top of the page`;
+    parts.push(`${key} (${formatCount(docType.assignedBy.frontmatter)})`);
   }
   if (docType.assignedBy.folder > 0) {
-    parts.push(`folder (${formatCount(docType.assignedBy.folder)})`);
+    parts.push(`Folder name (${formatCount(docType.assignedBy.folder)})`);
   }
   for (const rule of docType.assignedBy.rules) {
     const globs = rule.include.map(escapeMarkdownText).join(", ");
     parts.push(
-      `rule ${formatCount(rule.rule)} ${globs} (${formatCount(rule.docs)})`,
+      `Rule ${formatCount(rule.rule)} in .tulis/config.yaml: ${globs} (${formatCount(rule.docs)})`,
     );
   }
   return parts.join(", ");
 }
 
-const NO_WORD_GROUPS = "No word groups yet: they come with Tulis's seed list.";
+const NO_WORD_GROUPS =
+  "No wording checks yet. They arrive with Tulis's built-in list of word groups.";
 
 function categorySections(report: HouseStyleReport): string[] {
   const blocks: string[] = [];
@@ -201,7 +200,9 @@ function categorySections(report: HouseStyleReport): string[] {
   }
   if (tooFew > 0) {
     blocks.push(
-      `${String(tooFew)} more ${tooFew === 1 ? "check" : "checks"} had too few docs to decide. The JSON report lists them.`,
+      tooFew === 1
+        ? "Tulis left out 1 more check because too few docs use it to tell your style. Run tulis report --format json to see it."
+        : `Tulis left out ${String(tooFew)} more checks because too few docs use them to tell your style. Run tulis report --format json to see them.`,
     );
   }
   return blocks;
@@ -212,8 +213,8 @@ function docTypeSections(report: HouseStyleReport): string[] {
   const shown = report.docTypes.slice(0, MAX_DOC_TYPE_ROWS);
   const rows = shown.map((t) => {
     const counts = t.ownCounts
-      ? "Own"
-      : `Whole repo (fewer than ${plural(report.settings.docTypeMinDocs, "doc")})`;
+      ? "Docs of this type"
+      : `All your docs (this type has fewer than ${String(report.settings.docTypeMinDocs)})`;
     return `| ${[
       escapeMarkdownText(t.type),
       formatCount(t.docs),
@@ -224,7 +225,7 @@ function docTypeSections(report: HouseStyleReport): string[] {
   const blocks = [
     "## Doc types",
     [
-      "| Doc type | Docs | Assigned by | Counts used |",
+      "| Doc type | Docs | How Tulis knew the type | Compared with |",
       "| --- | --- | --- | --- |",
       ...rows,
     ].join("\n"),
@@ -245,7 +246,7 @@ function docTypeSections(report: HouseStyleReport): string[] {
     blocks.push(`### ${escapeMarkdownText(t.type)}`);
     if (differences.length > 0) {
       blocks.push(
-        "Conventions that differ from the whole repo:",
+        "Where these docs differ from the rest of your docs:",
         conventionTable(differences, report.settings.threshold),
       );
     }
@@ -266,15 +267,20 @@ function notCounted(report: HouseStyleReport): string[] {
     if (n !== 0) lines.push(`- ${text}`);
   };
   add(t.skipped, `${plural(t.skipped, "doc")} skipped`);
-  add(t.nonEnglish, plural(t.nonEnglish, "non-English doc"));
-  add(t.tooLarge, `${plural(t.tooLarge, "file")} too large`);
-  add(t.missing, plural(t.missing, "missing file"));
+  add(t.nonEnglish, `${plural(t.nonEnglish, "doc")} not in English`);
+  add(t.tooLarge, `${plural(t.tooLarge, "file")} over the size limit`);
+  add(
+    t.missing,
+    `${plural(t.missing, "file")} missing from this copy of the repo`,
+  );
   add(t.untypedDocs, `${plural(t.untypedDocs, "doc")} with no doc type`);
   add(
     report.evidenceUnavailableDocs,
-    `${plural(report.evidenceUnavailableDocs, "doc")} whose evidence could not be read`,
+    `${plural(report.evidenceUnavailableDocs, "doc")} Tulis couldn't use for examples`,
   );
-  return lines.length === 0 ? [] : ["## Not counted", lines.join("\n")];
+  return lines.length === 0
+    ? []
+    : ["## Docs Tulis didn't count", lines.join("\n")];
 }
 
 export function renderReportMarkdown(
@@ -287,7 +293,7 @@ export function renderReportMarkdown(
   const day = escapeMarkdownText(formatCommitDay(committedAt));
   const age = escapeMarkdownText(describeCommitAge(committedAt, now));
   blocks.push(
-    `Prod: branch ${escapeMarkdownText(branch)}, ref ${escapeMarkdownText(shortRef(ref))}, commit ${escapeMarkdownText(commit.slice(0, 7))}, as of ${day} (${age}).`,
+    `Learned from your prod branch, ${escapeMarkdownText(branch)}, as it was on ${day} (${age}). Source: ${escapeMarkdownText(shortRef(ref))}, commit ${escapeMarkdownText(commit.slice(0, 7))}.`,
   );
   let summary = `Tulis learned ${plural(report.conventionCount, "convention")} from ${plural(report.totals.analysedDocs, "doc")}.`;
   if (report.tooFewDocs !== undefined) {
@@ -296,7 +302,7 @@ export function renderReportMarkdown(
   blocks.push(summary);
   const percent = String(Math.round(report.settings.threshold * 100));
   blocks.push(
-    `A convention needs ${percent}% of uses, seen in at least ${plural(report.settings.minDocs, "doc")}.`,
+    `A convention is a style your docs use at least ${percent}% of the time, in at least ${plural(report.settings.minDocs, "doc")}.`,
   );
   blocks.push(...categorySections(report));
   if (report.repo.commonSections.length > 0) {

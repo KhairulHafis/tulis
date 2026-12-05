@@ -20,7 +20,7 @@ const isWindows = process.platform === "win32";
 const gitName = isWindows ? "git.exe" : "git";
 
 const NOT_FOUND_MESSAGE =
-  "Tulis needs Git 2.25 or later, but git was not found on PATH. Install Git, or set TULIS_GIT to the full path of the git program.";
+  "Tulis needs Git 2.25 or later and couldn't find it on this computer. Install Git, or set TULIS_GIT to the full path of the git program.";
 
 const tempDirs: string[] = [];
 
@@ -323,7 +323,7 @@ describe("findGit", () => {
       expect(error).toBeInstanceOf(GitSetupError);
       expect((error as GitSetupError).problem).toBe("unreadable-version");
       expect((error as GitSetupError).message).toBe(
-        `Could not read the version of the git program at "${script}".`,
+        `Tulis couldn't run the git program at "${script}", so it can't read your repo.`,
       );
     },
   );

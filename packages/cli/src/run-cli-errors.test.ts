@@ -27,7 +27,7 @@ describe("could not run", () => {
     expect(run.stderr()).toContain(
       "this folder isn't a git repo. Run Tulis from inside a git repo.",
     );
-    expect(run.stderr()).toContain("git said: ");
+    expect(run.stderr()).toContain("Details from git: ");
   });
 
   it("says so when the folder is missing, before git runs", async () => {
@@ -80,8 +80,10 @@ describe("could not run", () => {
     expect(await runCli(["index"], run.io)).toBe(2);
     expect(run.stdout()).toBe("");
     expect(run.stderr()).toContain(
-      `Tulis couldn't find the prod branch "main". It tried origin/main and main.`,
+      `Tulis learns your house style from your prod branch, main, but couldn't find it in this repo.`,
     );
+    expect(run.stderr()).toContain("(It looked for origin/main and main.)");
+    expect(run.stderr()).toContain(`Download it with "git fetch origin main"`);
   });
 
   // Builds a real index in a worker; Ubuntu CI is about 7 times slower.
@@ -102,7 +104,7 @@ describe("could not run", () => {
       };
       expect(await runCli(["index"], io)).toBe(2);
       expect(run.stderr()).toContain(
-        "Tulis stopped because of an unexpected problem: disk is full\n",
+        "Tulis stopped because something went wrong that it didn't expect. Details: disk is full\n",
       );
       expect(run.stderr()).not.toContain("    at ");
     },

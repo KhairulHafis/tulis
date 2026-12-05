@@ -115,10 +115,12 @@ describe("loadConfig: a file", () => {
     expect(error.name).toBe("ConfigError");
     expect(error.issues).toHaveLength(2);
     const lines = error.message.split("\n");
-    expect(lines[0]).toBe("Could not use .tulis/config.yaml.");
+    expect(lines[0]).toBe(
+      "Tulis can't use .tulis/config.yaml until you fix these:",
+    );
     expect(lines).toHaveLength(3);
-    expect(lines[1]).toMatch(/^ {2}\.tulis\/config\.yaml line 2: /);
-    expect(lines[2]).toMatch(/^ {2}\.tulis\/config\.yaml line 3: /);
+    expect(lines[1]).toMatch(/^ {2}Line 2: /);
+    expect(lines[2]).toMatch(/^ {2}Line 3: /);
     expect(error.warnings).toEqual([]);
   });
 
@@ -129,9 +131,9 @@ describe("loadConfig: a file", () => {
     expect(error.issues).toHaveLength(1);
     expect(error.warnings).toHaveLength(1);
     expect(error.message.split("\n")).toEqual([
-      "Could not use .tulis/config.yaml.",
-      "  .tulis/config.yaml line 3: minDocs must be a whole number from 1 to 1000000.",
-      '  .tulis/config.yaml line 2: Unknown key "thresold" is ignored. Did you mean "threshold"?',
+      "Tulis can't use .tulis/config.yaml until you fix this:",
+      "  Line 3: minDocs must be a whole number from 1 to 1000000.",
+      '  Line 2: Unknown key "thresold" is ignored. Did you mean "threshold"?',
     ]);
   });
 
