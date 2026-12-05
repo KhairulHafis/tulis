@@ -20,6 +20,8 @@ import { unmatchedDisabledMessage } from "./messages.js";
 const NOT_A_REPO_EXIT_CODE = 128;
 
 export interface RepoContext {
+  /** The working tree root. */
+  readonly root: string;
   /** Runs git in the working tree root. */
   readonly runner: GitRunner;
   readonly config: TulisConfig;
@@ -84,6 +86,7 @@ export async function openRepo(io: CliIo): Promise<RepoContext> {
   const resolved = resolveVariantGroups(seeds, loadedVariants.variants);
 
   return {
+    root,
     runner: createGitRunner(git, root, io.env),
     config: loadedConfig.config,
     groups: resolved.groups,

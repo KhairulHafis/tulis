@@ -56,3 +56,45 @@ export async function repoWithDocs(
   await repo.commit({ message: "docs", files, date: COMMIT_DATE });
   return repo;
 }
+
+/** One prod page: sentence-case headings, and the sign-in word as given. */
+export function checkPageText(
+  signIn: "log in" | "login",
+  extra: readonly string[] = [],
+): string {
+  return [
+    "# Set up the agent",
+    "",
+    "## Next steps",
+    "",
+    `You ${signIn} first.`,
+    "",
+    ...extra,
+  ].join("\n");
+}
+
+/**
+ * A repo whose prod branch (main) has eight pages under docs/guides/ that all
+ * say "log in" (a team variants file makes "login" its other form), and which is checked out on a branch called "work".
+ * `docs/guides/guide-1.md` also holds an old "login" line that prod already has.
+ */
+export async function repoForCheck(
+  extra: Readonly<Record<string, string>> = {},
+): Promise<TestRepo> {
+  const repo = await createTestRepo();
+  const files: Record<string, string> = {
+    ".tulis/variants.yaml":
+      'version: 1\ngroups:\n  - id: sign-in\n    kind: synonym\n    variants: ["log in", "login"]\n',
+    ...extra,
+  };
+  for (let i = 1; i <= 8; i++) {
+    files[`docs/guides/guide-${String(i)}.md`] = checkPageText(
+      "log in",
+      i === 1 ? ["Old drift: please login again.", ""] : [],
+    );
+  }
+  await repo.commit({ message: "prod docs", files, date: COMMIT_DATE });
+  await repo.createBranch("work");
+  await repo.checkout("work");
+  return repo;
+}

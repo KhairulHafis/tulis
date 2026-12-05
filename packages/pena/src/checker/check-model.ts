@@ -47,3 +47,17 @@ export interface CheckOutcome {
   /** Status "too-few-docs" (after any fallback), sorted by dimension. */
   readonly tooFewDocs: readonly UndecidedCheck[];
 }
+
+/** A place in the page text as the writer has it. */
+export interface PagePosition {
+  /** 1-based line. */
+  readonly line: number;
+  /** 1-based column, counted in UTF-16 code units, as editors count. */
+  readonly column: number;
+}
+
+/** Where a flag sits in the page; `end` is the position just after its last character. */
+export interface PageRange {
+  readonly start: PagePosition;
+  readonly end: PagePosition;
+}

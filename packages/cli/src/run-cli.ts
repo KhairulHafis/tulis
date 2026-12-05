@@ -1,5 +1,7 @@
 import { Command, CommanderError, Option } from "commander";
 import type { CliIo } from "./cli-io.js";
+import { runCheckCommand } from "./commands/check-command.js";
+import type { CheckFormat, CheckScopeOption } from "./commands/check-result.js";
 import { runIndexCommand } from "./commands/index-command.js";
 import type { CommandInput } from "./commands/command-input.js";
 import {
@@ -79,6 +81,31 @@ function buildProgram(
     const input = start();
     const format = toFormat(report.opts<{ format?: string }>().format);
     await guarded(() => runReportCommand(input, format));
+  });
+
+  const check = program
+    .command("check")
+    .description("Check one page against your house style.")
+    .argument("<file>", "The Markdown page to check.")
+    .addOption(
+      new Option(
+        "--scope <scope>",
+        "Which lines to check: changed (only the lines you changed) or file (the whole page).",
+      )
+        .choices(["changed", "file"])
+        .default("changed"),
+    )
+    .addOption(
+      new Option("--format <format>", "Output format: text or json.")
+        .choices(["text", "json"])
+        .default("text"),
+    );
+  check.action(async (file: string) => {
+    const input = start();
+    const opts = check.opts<{ scope?: string; format?: string }>();
+    const scope: CheckScopeOption = opts.scope === "file" ? "file" : "changed";
+    const format: CheckFormat = opts.format === "json" ? "json" : "text";
+    await guarded(() => runCheckCommand(input, { file, scope, format }));
   });
 
   return program;

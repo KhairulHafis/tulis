@@ -265,6 +265,7 @@ export type {
   IgnoreWarning,
   IgnoreWarningCode,
 } from "./markdown/ignored-ranges.js";
+export { MAX_IGNORE_CHECKS } from "./markdown/ignore-comment.js";
 export type { LineColumn } from "./markdown/source-lines.js";
 export type { ProseUnitKind } from "./markdown/prose-units.js";
 export type { MaskableBlock } from "./markdown/mask-block.js";
@@ -461,7 +462,11 @@ export type {
   TitleHeading,
   WordCaseEntry,
 } from "./indexer/doc-analysis.js";
-export { listDocs, selectDocs } from "./indexer/list-docs.js";
+export {
+  createDocSelector,
+  listDocs,
+  selectDocs,
+} from "./indexer/list-docs.js";
 export type {
   DocFile,
   DocListing,
@@ -492,7 +497,15 @@ export type {
   UndecidedCheck,
   CountsScope,
   RepoFallbackReason,
+  PagePosition,
+  PageRange,
 } from "./checker/check-model.js";
+export { readPageFile } from "./checker/read-page-file.js";
+export { createPageLocator } from "./checker/page-locator.js";
+export type {
+  PageFileRead,
+  ReadPageFileOptions,
+} from "./checker/read-page-file.js";
 export { collectCheckEvidence } from "./checker/collect-check-evidence.js";
 export type { CollectCheckEvidenceOptions } from "./checker/collect-check-evidence.js";
 export { evidenceRequestsFor } from "./checker/pick-evidence.js";
@@ -509,6 +522,10 @@ export type {
   EvidenceLine,
   LastChangedDates,
 } from "./checker/evidence-model.js";
+export {
+  plainDimensionLabel,
+  plainValueLabel,
+} from "./report/display-names.js";
 export { createHouseStyleReport } from "./report/create-report.js";
 export type { CreateReportOptions } from "./report/create-report.js";
 export {

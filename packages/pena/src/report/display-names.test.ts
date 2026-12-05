@@ -5,6 +5,8 @@ import {
   categoryTitle,
   dimensionLabel,
   isHeadingPlaceholder,
+  plainDimensionLabel,
+  plainValueLabel,
   sectionLabel,
   valueLabel,
 } from "./display-names.js";
@@ -154,5 +156,90 @@ describe("sectionLabel", () => {
     expect(isHeadingPlaceholder('x {{% heading "k" %}}')).toBe(false);
     expect(isHeadingPlaceholder('{{% heading " %}}')).toBe(false);
     expect(sectionLabel('x {{% heading "k" %}}')).toBe('x {{% heading "k" %}}');
+  });
+});
+
+describe("plain labels", () => {
+  it("names dimensions without Markdown", () => {
+    expect(plainDimensionLabel("heading.case.h2plus")).toBe(
+      "Lower heading case",
+    );
+    expect(plainDimensionLabel("procedure.step-end-punct")).toBe(
+      "Step end punctuation",
+    );
+    expect(plainDimensionLabel("code.lang-name.js")).toBe(
+      "Language name for js",
+    );
+    expect(plainDimensionLabel("term.sign-in")).toBe("Sign in");
+    expect(plainDimensionLabel("term.sign-in.verb")).toBe("Sign in (verb)");
+    expect(plainDimensionLabel("term.set-up.noun")).toBe("Set up (noun)");
+    expect(plainDimensionLabel("mystery.a_b")).toBe("mystery.a_b");
+  });
+
+  it("uses the same words as the Markdown label for known dimensions", () => {
+    for (const dimension of [
+      "heading.case.h1",
+      "procedure.numbering",
+      "code.fence",
+      "phrasing.purpose-clause",
+      "term.log-in",
+    ]) {
+      expect(plainDimensionLabel(dimension)).toBe(dimensionLabel(dimension));
+    }
+  });
+
+  it("names style values, with the example in plain parentheses", () => {
+    expect(plainValueLabel("procedure.numbering", "sequential")).toEqual({
+      text: "Sequential (1. 2. 3.)",
+      quoted: false,
+    });
+    expect(plainValueLabel("heading.case.h1", "title")).toEqual({
+      text: "Title case",
+      quoted: false,
+    });
+    expect(plainValueLabel("code.fence", "backticks")).toEqual({
+      text: "Backticks (```)",
+      quoted: false,
+    });
+    expect(plainValueLabel("admonition.syntax", "directive")).toEqual({
+      text: "Directive (:::note)",
+      quoted: false,
+    });
+    expect(plainValueLabel("ui.format", "plain")).toEqual({
+      text: "Plain text",
+      quoted: false,
+    });
+  });
+
+  it("quotes terms, language names and unknown values", () => {
+    expect(plainValueLabel("term.sign-in", "log in")).toEqual({
+      text: "log in",
+      quoted: true,
+    });
+    expect(plainValueLabel("term.sign-in.verb", "Log in")).toEqual({
+      text: "Log in",
+      quoted: true,
+    });
+    expect(plainValueLabel("code.lang-name.shell", "bash")).toEqual({
+      text: "bash",
+      quoted: true,
+    });
+    // A value that would be a style name elsewhere is still the docs' own word here.
+    expect(plainValueLabel("code.lang-name.shell", "plain")).toEqual({
+      text: "plain",
+      quoted: true,
+    });
+    expect(plainValueLabel("heading.case.h1", "weird")).toEqual({
+      text: "weird",
+      quoted: true,
+    });
+    expect(plainValueLabel("mystery.thing", "x")).toEqual({
+      text: "x",
+      quoted: true,
+    });
+    expect(plainValueLabel("heading.case.h1", "constructor")).toEqual({
+      text: "constructor",
+      quoted: true,
+    });
   });
 });
