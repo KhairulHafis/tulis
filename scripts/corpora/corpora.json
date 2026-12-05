@@ -13,6 +13,34 @@
       "branch": "master",
       "commit": "dbf97d490cc6d6626e436cfabcd08a6f8b72af35",
       "docsPath": "doc"
+    },
+    {
+      "name": "dbt-docs",
+      "url": "https://github.com/dbt-labs/docs.getdbt.com.git",
+      "branch": "current",
+      "commit": "440d599f087429e333ee7e0ff9eb40f255a28df0",
+      "docsPath": "website/docs"
+    },
+    {
+      "name": "medplum",
+      "url": "https://github.com/medplum/medplum.git",
+      "branch": "main",
+      "commit": "ef239df57f9546eb8085c648b8d4630ad7f37ed1",
+      "docsPath": "packages/docs/content/docs"
+    },
+    {
+      "name": "grafana",
+      "url": "https://github.com/grafana/grafana.git",
+      "branch": "main",
+      "commit": "d28dadec16db3223ea21912dd65f43d297653d5d",
+      "docsPath": "docs/sources"
+    },
+    {
+      "name": "govuk-developer-docs",
+      "url": "https://github.com/alphagov/govuk-developer-docs.git",
+      "branch": "main",
+      "commit": "8d0c8225c86fe4d66c9fd81a526e112669f6961c",
+      "docsPath": "source"
     }
   ]
 }

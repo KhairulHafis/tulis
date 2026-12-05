@@ -563,3 +563,36 @@ export type {
   EvidenceRequest,
   CollectedEvidence,
 } from "./report/report-model.js";
+export {
+  countSpellings,
+  createSpellingTally,
+} from "./discovery/count-spellings.js";
+export { findCandidates } from "./discovery/find-candidates.js";
+export { collectRepoSpellings } from "./discovery/collect-repo-spellings.js";
+export { exampleKey, readExampleLines } from "./discovery/example-lines.js";
+export {
+  MAX_SPELLINGS_PER_DOC,
+  MAX_SPELLINGS_PER_REPO,
+  MAX_SPELLING_LENGTH,
+  MAX_EXAMPLES_PER_SPELLING,
+  MAX_EXAMPLE_LINE_LENGTH,
+  DEFAULT_MIN_USES,
+  DEFAULT_MIN_DOCS,
+  DEFAULT_MIN_KEY_LENGTH,
+} from "./discovery/discovery-types.js";
+export type {
+  DocSpelling,
+  DocSpellings,
+  ExampleRef,
+  SpellingTally,
+  RepoSpellings,
+  SpellingTallyBuilder,
+  CandidateKind,
+  RepoCount,
+  CandidateForm,
+  CandidateSpelling,
+  CandidateGroup,
+  CandidateOptions,
+  CollectRepoOptions,
+  CollectedRepo,
+} from "./discovery/discovery-types.js";
