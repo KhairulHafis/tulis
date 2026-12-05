@@ -66,7 +66,7 @@ export async function runReportCommand(
   io.stdout.write(endWithOneNewline(rendered));
   writeLines(io, [
     ...warningLines(index, repo.config),
-    refreshMessage(index.freshness, index.stats),
+    refreshMessage(index.freshness, index.stats, index.prod.branch),
     index.cacheRebuilt ? cacheRebuiltMessage() : undefined,
     index.pruned === undefined ? undefined : prunedMessage(index.pruned),
     reportSummaryMessage({

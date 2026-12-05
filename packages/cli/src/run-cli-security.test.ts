@@ -54,8 +54,10 @@ describe("hostile names", () => {
         const all = run.stdout() + run.stderr();
         expect(all).not.toContain(ESC);
         expect(all).not.toContain(BIDI);
-        expect(run.stderr()).toContain("Skipped docs/a?[31m?x.md: it's ");
-        expect(run.stderr()).toContain("over the 1 KB limit");
+        expect(run.stderr()).toContain(
+          "Tulis skipped docs/a?[31m?x.md because it's ",
+        );
+        expect(run.stderr()).toContain("and the limit is 1 KB.");
       }
     },
   );
@@ -72,7 +74,34 @@ describe("hostile names", () => {
       repos.push(repo);
       const run = capture(repo.dir);
       expect(await runCli(["index"], run.io)).toBe(0);
-      expect(run.stdout()).toMatch(/^Indexed 7 docs from main/);
+      expect(run.stdout()).toMatch(
+        /^Tulis read 7 docs from your prod branch, main,/,
+      );
+    },
+  );
+});
+
+describe("hostile words on the command line", () => {
+  const red = `${ESC}[31m`;
+  const cases: readonly (readonly [string, readonly string[], string])[] = [
+    ["an unknown command", [`foo${red}`], 'called "foo?[31m"'],
+    ["an unknown option", ["index", `--x${red}`], 'option "--x?[31m"'],
+    [
+      "an invalid --format value",
+      ["report", "--format", `x${red}`],
+      '"x?[31m" isn\'t a choice',
+    ],
+    ["extra arguments", ["index", `x${red}`], 'got "x?[31m"'],
+  ];
+
+  it.each(cases)(
+    "%s shows no raw escape character on stderr",
+    async (_name, args, shown) => {
+      const run = capture(process.cwd());
+      expect(await runCli(args, run.io)).toBe(2);
+      expect(run.stderr()).not.toContain(ESC);
+      expect(run.stderr()).toContain(shown);
+      expect(run.stdout()).toBe("");
     },
   );
 });

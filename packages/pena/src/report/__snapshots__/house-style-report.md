@@ -1,64 +1,64 @@
 # House style report
 
-Prod: branch main, ref main, commit d339cac, as of 1 Jan 2026 (3 days ago).
+Learned from your prod branch, main, as it was on 1 Jan 2026 (3 days ago). Source: main, commit d339cac.
 
 Tulis learned 15 conventions from 12 docs.
 
-A convention needs 80% of uses, seen in at least 5 docs.
+A convention is a style your docs use at least 80% of the time, in at least 5 docs.
 
 ## Terminology
 
-| Convention | Result | Share | Uses | Docs | Evidence |
+| What | Your house style | Share | Uses | Docs | Examples |
 | --- | --- | --- | --- | --- | --- |
-| Sign in | No clear convention: log in 58%, login 42% | 58% | 7 of 12 | 7 | [guides/configure.md:16](guides/configure.md#L16), [reference/limits.md:12](reference/limits.md#L12), [tutorials/first.md:16](tutorials/first.md#L16), [guides/backup.md:16](guides/backup.md#L16), [reference/api.md:12](reference/api.md#L12), [reference/cli.md:12](reference/cli.md#L12) |
+| Sign in | No clear style: log in 58%, login 42% | 58% | 7 of 12 | 7 | [guides/configure.md line 16](guides/configure.md#L16), [reference/limits.md line 12](reference/limits.md#L12), [tutorials/first.md line 16](tutorials/first.md#L16), [guides/backup.md line 16](guides/backup.md#L16), [reference/api.md line 12](reference/api.md#L12), [reference/cli.md line 12](reference/cli.md#L12) |
 
 ## Headings
 
-| Convention | Result | Share | Uses | Docs | Evidence |
+| What | Your house style | Share | Uses | Docs | Examples |
 | --- | --- | --- | --- | --- | --- |
-| Page title case | No clear convention: Sentence case 58%, Title case 42% | 58% | 7 of 12 | 7 | [guides/backup.md:1](guides/backup.md#L1), [tutorials/first.md:1](tutorials/first.md#L1), [guides/configure.md:1](guides/configure.md#L1), [reference/api.md:1](reference/api.md#L1), [reference/cli.md:1](reference/cli.md#L1), [reference/config.md:1](reference/config.md#L1) |
-| Lower heading case | Sentence case | 100% | 7 of 7 | 7 | [guides/backup.md:3](guides/backup.md#L3), [tutorials/first.md:3](tutorials/first.md#L3), [guides/configure.md:3](guides/configure.md#L3) |
-| Heading end punctuation | No punctuation | 100% | 31 of 31 | 12 | [guides/backup.md:1](guides/backup.md#L1), [reference/api.md:1](reference/api.md#L1), [tutorials/first.md:1](tutorials/first.md#L1) |
+| Page title case | No clear style: Sentence case 58%, Title case 42% | 58% | 7 of 12 | 7 | [guides/backup.md line 1](guides/backup.md#L1), [tutorials/first.md line 1](tutorials/first.md#L1), [guides/configure.md line 1](guides/configure.md#L1), [reference/api.md line 1](reference/api.md#L1), [reference/cli.md line 1](reference/cli.md#L1), [reference/config.md line 1](reference/config.md#L1) |
+| Lower heading case | Sentence case | 100% | 7 of 7 | 7 | [guides/backup.md line 3](guides/backup.md#L3), [tutorials/first.md line 3](tutorials/first.md#L3), [guides/configure.md line 3](guides/configure.md#L3) |
+| Heading end punctuation | No punctuation | 100% | 31 of 31 | 12 | [guides/backup.md line 1](guides/backup.md#L1), [reference/api.md line 1](reference/api.md#L1), [tutorials/first.md line 1](tutorials/first.md#L1) |
 
 ## Procedures
 
-| Convention | Result | Share | Uses | Docs | Evidence |
+| What | Your house style | Share | Uses | Docs | Examples |
 | --- | --- | --- | --- | --- | --- |
-| Procedure introduction | Heading only | 100% | 7 of 7 | 7 | [guides/backup.md:7](guides/backup.md#L7), [tutorials/first.md:7](tutorials/first.md#L7), [guides/configure.md:7](guides/configure.md#L7) |
-| Step numbering | Sequential (`1. 2. 3.`) | 100% | 7 of 7 | 7 | [guides/backup.md:9](guides/backup.md#L9), [tutorials/first.md:9](tutorials/first.md#L9), [guides/configure.md:9](guides/configure.md#L9) |
-| Step end punctuation | Period | 100% | 14 of 14 | 7 | [guides/backup.md:9](guides/backup.md#L9), [tutorials/first.md:9](tutorials/first.md#L9), [guides/configure.md:9](guides/configure.md#L9) |
-| Step opening | Imperative verb | 100% | 14 of 14 | 7 | [guides/backup.md:9](guides/backup.md#L9), [tutorials/first.md:9](tutorials/first.md#L9), [guides/configure.md:9](guides/configure.md#L9) |
+| Procedure introduction | Heading only | 100% | 7 of 7 | 7 | [guides/backup.md line 7](guides/backup.md#L7), [tutorials/first.md line 7](tutorials/first.md#L7), [guides/configure.md line 7](guides/configure.md#L7) |
+| Step numbering | Sequential (`1. 2. 3.`) | 100% | 7 of 7 | 7 | [guides/backup.md line 9](guides/backup.md#L9), [tutorials/first.md line 9](tutorials/first.md#L9), [guides/configure.md line 9](guides/configure.md#L9) |
+| Step end punctuation | Period | 100% | 14 of 14 | 7 | [guides/backup.md line 9](guides/backup.md#L9), [tutorials/first.md line 9](tutorials/first.md#L9), [guides/configure.md line 9](guides/configure.md#L9) |
+| Step opening | Imperative verb | 100% | 14 of 14 | 7 | [guides/backup.md line 9](guides/backup.md#L9), [tutorials/first.md line 9](tutorials/first.md#L9), [guides/configure.md line 9](guides/configure.md#L9) |
 
 ## Notes and warnings
 
-| Convention | Result | Share | Uses | Docs | Evidence |
+| What | Your house style | Share | Uses | Docs | Examples |
 | --- | --- | --- | --- | --- | --- |
-| Note label format | Title case with colon (`Note:`) | 100% | 7 of 7 | 7 | [guides/backup.md:5](guides/backup.md#L5), [tutorials/first.md:5](tutorials/first.md#L5), [guides/configure.md:5](guides/configure.md#L5) |
-| Note syntax | Blockquote label (`> **Note:**`) | 100% | 7 of 7 | 7 | [guides/backup.md:5](guides/backup.md#L5), [tutorials/first.md:5](tutorials/first.md#L5), [guides/configure.md:5](guides/configure.md#L5) |
+| Note label format | Title case with colon (`Note:`) | 100% | 7 of 7 | 7 | [guides/backup.md line 5](guides/backup.md#L5), [tutorials/first.md line 5](tutorials/first.md#L5), [guides/configure.md line 5](guides/configure.md#L5) |
+| Note syntax | Blockquote label (`> **Note:**`) | 100% | 7 of 7 | 7 | [guides/backup.md line 5](guides/backup.md#L5), [tutorials/first.md line 5](tutorials/first.md#L5), [guides/configure.md line 5](guides/configure.md#L5) |
 
 ## Code blocks
 
-| Convention | Result | Share | Uses | Docs | Evidence |
+| What | Your house style | Share | Uses | Docs | Examples |
 | --- | --- | --- | --- | --- | --- |
-| Code fence style | Backticks (```` ``` ````) | 100% | 12 of 12 | 12 | [guides/backup.md:12](guides/backup.md#L12), [reference/api.md:8](reference/api.md#L8), [tutorials/first.md:12](tutorials/first.md#L12) |
-| Language name for `shell` | `bash` | 100% | 7 of 7 | 7 | [guides/backup.md:12](guides/backup.md#L12), [tutorials/first.md:12](tutorials/first.md#L12), [guides/configure.md:12](guides/configure.md#L12) |
-| Language tag on code blocks | Present | 100% | 12 of 12 | 12 | [guides/backup.md:12](guides/backup.md#L12), [reference/api.md:8](reference/api.md#L8), [tutorials/first.md:12](tutorials/first.md#L12) |
-| Shell prompt | No prompt | 100% | 7 of 7 | 7 | [guides/backup.md:12](guides/backup.md#L12), [tutorials/first.md:12](tutorials/first.md#L12), [guides/configure.md:12](guides/configure.md#L12) |
+| Code fence style | Backticks (```` ``` ````) | 100% | 12 of 12 | 12 | [guides/backup.md line 12](guides/backup.md#L12), [reference/api.md line 8](reference/api.md#L8), [tutorials/first.md line 12](tutorials/first.md#L12) |
+| Language name for `shell` | `bash` | 100% | 7 of 7 | 7 | [guides/backup.md line 12](guides/backup.md#L12), [tutorials/first.md line 12](tutorials/first.md#L12), [guides/configure.md line 12](guides/configure.md#L12) |
+| Language tag on code blocks | Present | 100% | 12 of 12 | 12 | [guides/backup.md line 12](guides/backup.md#L12), [reference/api.md line 8](reference/api.md#L8), [tutorials/first.md line 12](tutorials/first.md#L12) |
+| Shell prompt | No prompt | 100% | 7 of 7 | 7 | [guides/backup.md line 12](guides/backup.md#L12), [tutorials/first.md line 12](tutorials/first.md#L12), [guides/configure.md line 12](guides/configure.md#L12) |
 
 ## UI labels
 
-| Convention | Result | Share | Uses | Docs | Evidence |
+| What | Your house style | Share | Uses | Docs | Examples |
 | --- | --- | --- | --- | --- | --- |
-| UI label format | Bold | 100% | 7 of 7 | 7 | [guides/backup.md:10](guides/backup.md#L10), [tutorials/first.md:10](tutorials/first.md#L10), [guides/configure.md:10](guides/configure.md#L10) |
+| UI label format | Bold | 100% | 7 of 7 | 7 | [guides/backup.md line 10](guides/backup.md#L10), [tutorials/first.md line 10](tutorials/first.md#L10), [guides/configure.md line 10](guides/configure.md#L10) |
 
 ## Page shape
 
-| Convention | Result | Share | Uses | Docs | Evidence |
+| What | Your house style | Share | Uses | Docs | Examples |
 | --- | --- | --- | --- | --- | --- |
-| Heading level jumps | No skips | 100% | 12 of 12 | 12 | [guides/backup.md:3](guides/backup.md#L3), [reference/api.md:3](reference/api.md#L3), [tutorials/first.md:3](tutorials/first.md#L3) |
-| Intro paragraph after the title | No | 100% | 12 of 12 | 12 | [guides/backup.md:3](guides/backup.md#L3), [reference/api.md:3](reference/api.md#L3), [tutorials/first.md:3](tutorials/first.md#L3) |
+| Heading level jumps | No skips | 100% | 12 of 12 | 12 | [guides/backup.md line 3](guides/backup.md#L3), [reference/api.md line 3](reference/api.md#L3), [tutorials/first.md line 3](tutorials/first.md#L3) |
+| Intro paragraph after the title | No | 100% | 12 of 12 | 12 | [guides/backup.md line 3](guides/backup.md#L3), [reference/api.md line 3](reference/api.md#L3), [tutorials/first.md line 3](tutorials/first.md#L3) |
 
-1 more check had too few docs to decide. The JSON report lists them.
+Tulis left out 1 more check because too few docs use it to tell your style. Run tulis report --format json to see it.
 
 ## Common sections
 
@@ -68,20 +68,20 @@ A convention needs 80% of uses, seen in at least 5 docs.
 
 ## Doc types
 
-| Doc type | Docs | Assigned by | Counts used |
+| Doc type | Docs | How Tulis knew the type | Compared with |
 | --- | --- | --- | --- |
-| guides | 6 | folder (6) | Own |
-| reference | 5 | folder (5) | Own |
-| tutorials | 1 | folder (1) | Whole repo (fewer than 5 docs) |
+| guides | 6 | Folder name (6) | Docs of this type |
+| reference | 5 | Folder name (5) | Docs of this type |
+| tutorials | 1 | Folder name (1) | All your docs (this type has fewer than 5) |
 
 ### guides
 
-Conventions that differ from the whole repo:
+Where these docs differ from the rest of your docs:
 
-| Convention | Result | Share | Uses | Docs | Evidence |
+| What | Your house style | Share | Uses | Docs | Examples |
 | --- | --- | --- | --- | --- | --- |
-| Page title case | Sentence case | 100% | 6 of 6 | 6 | [guides/backup.md:1](guides/backup.md#L1), [guides/configure.md:1](guides/configure.md#L1), [guides/install.md:1](guides/install.md#L1) |
-| Sign in | log in | 83% | 5 of 6 | 5 | [guides/configure.md:16](guides/configure.md#L16), [guides/install.md:16](guides/install.md#L16), [guides/monitor.md:16](guides/monitor.md#L16) |
+| Page title case | Sentence case | 100% | 6 of 6 | 6 | [guides/backup.md line 1](guides/backup.md#L1), [guides/configure.md line 1](guides/configure.md#L1), [guides/install.md line 1](guides/install.md#L1) |
+| Sign in | log in | 83% | 5 of 6 | 5 | [guides/configure.md line 16](guides/configure.md#L16), [guides/install.md line 16](guides/install.md#L16), [guides/monitor.md line 16](guides/monitor.md#L16) |
 
 Common sections:
 
@@ -90,11 +90,11 @@ Common sections:
 
 ### reference
 
-Conventions that differ from the whole repo:
+Where these docs differ from the rest of your docs:
 
-| Convention | Result | Share | Uses | Docs | Evidence |
+| What | Your house style | Share | Uses | Docs | Examples |
 | --- | --- | --- | --- | --- | --- |
-| Page title case | Title case | 100% | 5 of 5 | 5 | [reference/api.md:1](reference/api.md#L1), [reference/cli.md:1](reference/cli.md#L1), [reference/config.md:1](reference/config.md#L1) |
+| Page title case | Title case | 100% | 5 of 5 | 5 | [reference/api.md line 1](reference/api.md#L1), [reference/cli.md line 1](reference/cli.md#L1), [reference/config.md line 1](reference/config.md#L1) |
 
 Common sections:
 

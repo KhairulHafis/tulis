@@ -23,7 +23,9 @@ describe("team files", () => {
     const run = capture(repo.dir);
     expect(await runCli(["index"], run.io)).toBe(2);
     expect(run.stdout()).toBe("");
-    expect(run.stderr()).toContain("Could not use .tulis/config.yaml.");
+    expect(run.stderr()).toContain(
+      "Tulis can't use .tulis/config.yaml until you fix this:",
+    );
   });
 
   // Builds a real index in a worker; Ubuntu CI is about 7 times slower.
@@ -36,7 +38,7 @@ describe("team files", () => {
       const run = capture(repo.dir);
       expect(await runCli(["index"], run.io)).toBe(0);
       expect(run.stderr()).toContain('Unknown key "bogusKey" is ignored.');
-      expect(run.stdout()).toContain("Indexed 7 docs");
+      expect(run.stdout()).toContain("Tulis read 7 docs");
     },
   );
 
@@ -46,7 +48,9 @@ describe("team files", () => {
     const run = capture(repo.dir);
     expect(await runCli(["report"], run.io)).toBe(2);
     expect(run.stdout()).toBe("");
-    expect(run.stderr()).toContain("Could not use .tulis/variants.yaml.");
+    expect(run.stderr()).toContain(
+      "Tulis can't use .tulis/variants.yaml until you fix this:",
+    );
   });
 
   // Builds a real index in a worker; Ubuntu CI is about 7 times slower.
@@ -62,9 +66,9 @@ describe("team files", () => {
       const run = capture(repo.dir);
       expect(await runCli(["index"], run.io)).toBe(0);
       expect(run.stderr()).toContain(
-        `.tulis/variants.yaml switches off a group that doesn't exist: "no-such-group".`,
+        `.tulis/variants.yaml turns off a word group called "no-such-group", but Tulis has no group with that name`,
       );
-      expect(run.stdout()).toContain("Indexed 7 docs");
+      expect(run.stdout()).toContain("Tulis read 7 docs");
     },
   );
 });

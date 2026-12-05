@@ -31,7 +31,9 @@ describe("createProgress", () => {
     const { stream, writes } = makeStream(true);
     const progress = createProgress(stream, () => 0);
     progress.report({ done: 240, total: 1727 });
-    expect(writes).toEqual(["\r" + "Reading docs 240 / 1,727" + "\u001b[K"]);
+    expect(writes).toEqual([
+      "\r" + "Reading your docs: 240 of 1,727" + "\u001b[K",
+    ]);
     progress.done();
     expect(writes[1]).toBe("\r\u001b[K");
     progress.done();
@@ -52,7 +54,7 @@ describe("createProgress", () => {
     time += 1;
     progress.report({ done: 10, total: 10 });
     expect(writes).toHaveLength(3);
-    expect(writes[2]).toContain("Reading docs 10 / 10");
+    expect(writes[2]).toContain("Reading your docs: 10 of 10");
   });
 
   it("clears nothing when nothing was written", () => {

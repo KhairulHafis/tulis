@@ -213,18 +213,18 @@ describe("renderReportMarkdown", () => {
     const line = (now: Date): string | undefined =>
       renderReportMarkdown(baseReport(), { now })
         .split("\n")
-        .find((l) => l.startsWith("Prod:"));
+        .find((l) => l.startsWith("Learned from"));
     expect(line(new Date("2026-11-29T14:03:11+01:00"))).toBe(
-      "Prod: branch main, ref origin/main, commit 0123456, as of 26 Nov 2026 (3 days ago).",
+      "Learned from your prod branch, main, as it was on 26 Nov 2026 (3 days ago). Source: origin/main, commit 0123456.",
     );
     expect(line(new Date("2026-11-26T14:30:00+01:00"))).toBe(
-      "Prod: branch main, ref origin/main, commit 0123456, as of 26 Nov 2026 (under an hour ago).",
+      "Learned from your prod branch, main, as it was on 26 Nov 2026 (under an hour ago). Source: origin/main, commit 0123456.",
     );
   });
 
   it("defaults now to the current time", () => {
     const text = renderReportMarkdown(baseReport());
-    expect(text).toMatch(/as of 26 Nov 2026 \(\d+(,\d+)? days ago\)\./);
+    expect(text).toMatch(/as it was on 26 Nov 2026 \(\d+(,\d+)? days ago\)\./);
   });
 
   it("renders a full report", () => {
@@ -232,65 +232,65 @@ describe("renderReportMarkdown", () => {
       .toMatchInlineSnapshot(`
         "# House style report
 
-        Prod: branch main, ref origin/main, commit 0123456, as of 26 Nov 2026 (3 days ago).
+        Learned from your prod branch, main, as it was on 26 Nov 2026 (3 days ago). Source: origin/main, commit 0123456.
 
         Tulis learned 23 conventions from 1,200 docs.
 
-        A convention needs 80% of uses, seen in at least 5 docs.
+        A convention is a style your docs use at least 80% of the time, in at least 5 docs.
 
         ## Terminology
 
-        | Convention | Result | Share | Uses | Docs | Evidence |
+        | What | Your house style | Share | Uses | Docs | Examples |
         | --- | --- | --- | --- | --- | --- |
-        | Sign in | sign in | 95% | 38 of 40 | 20 | [docs/a.md:3](docs/a.md#L3), [docs/b.md:9](docs/b.md#L9) |
-        | Sign in (verb) | No clear convention: sign in 55%, log in 45% | 55% | 11 of 20 | 6 | [docs/c.md:1](docs/c.md#L1), [docs/d.md:2](docs/d.md#L2) |
+        | Sign in | sign in | 95% | 38 of 40 | 20 | [docs/a.md line 3](docs/a.md#L3), [docs/b.md line 9](docs/b.md#L9) |
+        | Sign in (verb) | No clear style: sign in 55%, log in 45% | 55% | 11 of 20 | 6 | [docs/c.md line 1](docs/c.md#L1), [docs/d.md line 2](docs/d.md#L2) |
 
         ## Headings
 
-        | Convention | Result | Share | Uses | Docs | Evidence |
+        | What | Your house style | Share | Uses | Docs | Examples |
         | --- | --- | --- | --- | --- | --- |
-        | Page title case | Sentence case | 94% | 1,130 of 1,200 | 1,100 | [docs/h.md:1](docs/h.md#L1) |
-        | Lower heading case | No clear convention: Sentence case 79%, Title case 20% | 79% | 796 of 1,000 | 700 |  |
+        | Page title case | Sentence case | 94% | 1,130 of 1,200 | 1,100 | [docs/h.md line 1](docs/h.md#L1) |
+        | Lower heading case | No clear style: Sentence case 79%, Title case 20% | 79% | 796 of 1,000 | 700 |  |
 
         ## Procedures
 
-        | Convention | Result | Share | Uses | Docs | Evidence |
+        | What | Your house style | Share | Uses | Docs | Examples |
         | --- | --- | --- | --- | --- | --- |
         | Step numbering | Sequential (\`1. 2. 3.\`) | >99% | 299 of 300 | 100 |  |
 
         ## Notes and warnings
 
-        | Convention | Result | Share | Uses | Docs | Evidence |
+        | What | Your house style | Share | Uses | Docs | Examples |
         | --- | --- | --- | --- | --- | --- |
         | Note syntax | GitHub alert (\`> [!note]\`) | 100% | 50 of 50 | 25 |  |
 
         ## Code blocks
 
-        | Convention | Result | Share | Uses | Docs | Evidence |
+        | What | Your house style | Share | Uses | Docs | Examples |
         | --- | --- | --- | --- | --- | --- |
         | Language name for \`shell\` | \`bash\` | 90% | 90 of 100 | 40 |  |
         | Language name for \`text\` | \`none\` | 100% | 100 of 100 | 40 |  |
-        | Language tag on code blocks | Present | 100% | 10 of 10 | 5 | [docs/my guide/a \\(1\\).md:7](docs/my%20guide/a%20%281%29.md#L7) |
+        | Language tag on code blocks | Present | 100% | 10 of 10 | 5 | [docs/my guide/a \\(1\\).md line 7](docs/my%20guide/a%20%281%29.md#L7) |
 
         ## UI labels
 
-        | Convention | Result | Share | Uses | Docs | Evidence |
+        | What | Your house style | Share | Uses | Docs | Examples |
         | --- | --- | --- | --- | --- | --- |
         | UI label format | Bold | 100% | 10 of 10 | 5 |  |
 
         ## Page shape
 
-        | Convention | Result | Share | Uses | Docs | Evidence |
+        | What | Your house style | Share | Uses | Docs | Examples |
         | --- | --- | --- | --- | --- | --- |
-        | Intro paragraph after the title | No clear convention |  |  |  |  |
+        | Intro paragraph after the title | No clear style |  |  |  |  |
 
         ## Other
 
-        | Convention | Result | Share | Uses | Docs | Evidence |
+        | What | Your house style | Share | Uses | Docs | Examples |
         | --- | --- | --- | --- | --- | --- |
         | zzz.custom | odd\\|value | 100% | 10 of 10 | 4 |  |
 
-        2 more checks had too few docs to decide. The JSON report lists them.
+        Tulis left out 2 more checks because too few docs use them to tell your style. Run tulis report --format json to see them.
 
         ## Common sections
 
@@ -300,32 +300,32 @@ describe("renderReportMarkdown", () => {
 
         ## Doc types
 
-        | Doc type | Docs | Assigned by | Counts used |
+        | Doc type | Docs | How Tulis knew the type | Compared with |
         | --- | --- | --- | --- |
-        | tutorial | 19 | frontmatter content_type (12), folder (3), rule 1 docs/api/\\*\\*, ref/\\*.md (4) | Own |
-        | concept | 3 | folder (3) | Whole repo (fewer than 5 docs) |
-        | empty | 1 |  | Own |
+        | tutorial | 19 | The "content_type" field at the top of the page (12), Folder name (3), Rule 1 in .tulis/config.yaml: docs/api/\\*\\*, ref/\\*.md (4) | Docs of this type |
+        | concept | 3 | Folder name (3) | All your docs (this type has fewer than 5) |
+        | empty | 1 |  | Docs of this type |
 
         ### tutorial
 
-        Conventions that differ from the whole repo:
+        Where these docs differ from the rest of your docs:
 
-        | Convention | Result | Share | Uses | Docs | Evidence |
+        | What | Your house style | Share | Uses | Docs | Examples |
         | --- | --- | --- | --- | --- | --- |
-        | Page title case | Title case | 100% | 20 of 20 | 10 | [docs/t.md:1](docs/t.md#L1) |
+        | Page title case | Title case | 100% | 20 of 20 | 10 | [docs/t.md line 1](docs/t.md#L1) |
 
         Common sections:
 
         - Objectives: 12 of 19 docs (63%)
 
-        ## Not counted
+        ## Docs Tulis didn't count
 
         - 3 docs skipped
-        - 200 non-English docs
-        - 1 file too large
-        - 2 missing files
+        - 200 docs not in English
+        - 1 file over the size limit
+        - 2 files missing from this copy of the repo
         - 40 docs with no doc type
-        - 4 docs whose evidence could not be read
+        - 4 docs Tulis couldn't use for examples
         "
       `);
   });
@@ -345,15 +345,15 @@ describe("renderReportMarkdown", () => {
     expect(renderReportMarkdown(report, { now: NOW })).toMatchInlineSnapshot(`
       "# House style report
 
-      Prod: branch main, ref origin/main, commit 0123456, as of 26 Nov 2026 (3 days ago).
+      Learned from your prod branch, main, as it was on 26 Nov 2026 (3 days ago). Source: origin/main, commit 0123456.
 
       Tulis learned 1 convention from 1 doc. Tulis needs at least 5 docs to learn conventions and found 1. The report still lists what it found.
 
-      A convention needs 80% of uses, seen in at least 1 doc.
+      A convention is a style your docs use at least 80% of the time, in at least 1 doc.
 
       ## Terminology
 
-      No word groups yet: they come with Tulis's seed list.
+      No wording checks yet. They arrive with Tulis's built-in list of word groups.
       "
     `);
   });
@@ -363,15 +363,15 @@ describe("renderReportMarkdown", () => {
       .toMatchInlineSnapshot(`
         "# House style report
 
-        Prod: branch main, ref origin/main, commit 0123456, as of 26 Nov 2026 (3 days ago).
+        Learned from your prod branch, main, as it was on 26 Nov 2026 (3 days ago). Source: origin/main, commit 0123456.
 
         Tulis learned 0 conventions from 0 docs.
 
-        A convention needs 80% of uses, seen in at least 5 docs.
+        A convention is a style your docs use at least 80% of the time, in at least 5 docs.
 
         ## Terminology
 
-        No word groups yet: they come with Tulis's seed list.
+        No wording checks yet. They arrive with Tulis's built-in list of word groups.
         "
       `);
   });
@@ -392,24 +392,24 @@ describe("renderReportMarkdown", () => {
     expect(renderReportMarkdown(report, { now: NOW })).toMatchInlineSnapshot(`
       "# House style report
 
-      Prod: branch main, ref origin/main, commit 0123456, as of 26 Nov 2026 (3 days ago).
+      Learned from your prod branch, main, as it was on 26 Nov 2026 (3 days ago). Source: origin/main, commit 0123456.
 
       Tulis learned 0 conventions from 1 doc.
 
-      A convention needs 80% of uses, seen in at least 5 docs.
+      A convention is a style your docs use at least 80% of the time, in at least 5 docs.
 
       ## Terminology
 
-      No word groups yet: they come with Tulis's seed list.
+      No wording checks yet. They arrive with Tulis's built-in list of word groups.
 
-      ## Not counted
+      ## Docs Tulis didn't count
 
       - 1 doc skipped
-      - 1 non-English doc
-      - 1 file too large
-      - 1 missing file
+      - 1 doc not in English
+      - 1 file over the size limit
+      - 1 file missing from this copy of the repo
       - 1 doc with no doc type
-      - 1 doc whose evidence could not be read
+      - 1 doc Tulis couldn't use for examples
       "
     `);
   });
@@ -596,9 +596,9 @@ describe("renderReportMarkdown categories", () => {
     ]);
     expect(text).toContain("| A |");
     expect(text).not.toContain("| B |");
-    expect(text).not.toContain("Too few docs");
+    expect(text).not.toContain("Not enough docs to tell");
     expect(text).toContain(
-      "1 more check had too few docs to decide. The JSON report lists them.",
+      "Tulis left out 1 more check because too few docs use it to tell your style. Run tulis report --format json to see it.",
     );
   });
 
@@ -611,7 +611,7 @@ describe("renderReportMarkdown categories", () => {
     expect(text).toContain("## Terminology");
     expect(text).not.toContain("## Headings");
     expect(text).toContain(
-      "2 more checks had too few docs to decide. The JSON report lists them.",
+      "Tulis left out 2 more checks because too few docs use them to tell your style. Run tulis report --format json to see them.",
     );
   });
 
@@ -624,13 +624,13 @@ describe("renderReportMarkdown categories", () => {
       },
     });
     const text = renderReportMarkdown(report, { now: NOW });
-    const line = text.indexOf("1 more check had");
+    const line = text.indexOf("Tulis left out 1 more check");
     expect(line).toBeGreaterThan(text.indexOf("## Terminology"));
     expect(line).toBeLessThan(text.indexOf("## Common sections"));
   });
 
   it("has no count line when nothing has too few docs", () => {
-    expect(render([decided("term.a")])).not.toContain("more check");
+    expect(render([decided("term.a")])).not.toContain("Tulis left out");
   });
 
   it("does not list too-few-docs rows in doc type tables", () => {
@@ -643,12 +643,13 @@ describe("renderReportMarkdown categories", () => {
       ],
     });
     const text = renderReportMarkdown(report, { now: NOW });
-    expect(text).not.toContain("Too few docs");
+    expect(text).not.toContain("Not enough docs to tell");
     expect(text).not.toContain("| Z |");
     expect(text).toContain("| UI label format |");
   });
 
-  const WORD_GROUPS = "No word groups yet: they come with Tulis's seed list.";
+  const WORD_GROUPS =
+    "No wording checks yet. They arrive with Tulis's built-in list of word groups.";
 
   it("explains an absent Terminology category in its place", () => {
     const text = render([decided("heading.case.h1"), decided("ui.format")]);
@@ -763,7 +764,7 @@ describe("renderReportMarkdown note syntax and languages", () => {
         .split("\n")
         .find((l) => l.startsWith("| UI label format")) ?? "";
     expect(row.match(/\]\(docs\//g)).toHaveLength(3);
-    expect(row).toContain("docs/f3.md:3");
+    expect(row).toContain("docs/f3.md line 3");
     expect(row).not.toContain("docs/f4.md");
   });
 });
@@ -790,5 +791,110 @@ describe("renderReportMarkdown section names", () => {
     expect(text).toContain("- GitLab runner: 20 of 100 docs (20%)");
     expect(text).toContain("- A_b \\*x\\*: 10 of 100 docs (10%)");
     expect(text).toContain('- `{{% heading "odd" %}}`: 9 of 100 docs (9%)');
+  });
+});
+
+describe("renderReportMarkdown plain wording", () => {
+  function docTypeLines(
+    settingsKey: string | undefined,
+    type: ReportDocType,
+  ): string[] {
+    const report = baseReport({
+      settings: {
+        threshold: 0.8,
+        minDocs: 5,
+        docTypeMinDocs: 5,
+        frontmatterKey: settingsKey,
+      },
+      docTypes: [type],
+    });
+    return renderReportMarkdown(report, { now: NOW }).split("\n");
+  }
+
+  it("says a field at the top of the page when no key is set", () => {
+    const lines = docTypeLines(
+      undefined,
+      docType({
+        type: "guide",
+        assignedBy: { frontmatter: 3, folder: 0, rules: [] },
+      }),
+    );
+    expect(lines).toContain(
+      "| guide | 10 | A field at the top of the page (3) | Docs of this type |",
+    );
+  });
+
+  it("names the key, escaped, when a key is set", () => {
+    const lines = docTypeLines(
+      "a|b",
+      docType({
+        type: "guide",
+        assignedBy: { frontmatter: 3, folder: 0, rules: [] },
+      }),
+    );
+    expect(lines).toContain(
+      '| guide | 10 | The "a\\|b" field at the top of the page (3) | Docs of this type |',
+    );
+  });
+
+  it("shows a rule part and joins two parts with a comma", () => {
+    const lines = docTypeLines(
+      undefined,
+      docType({
+        type: "guide",
+        assignedBy: {
+          frontmatter: 0,
+          folder: 6,
+          rules: [{ rule: 1, include: ["docs/how-to/**"], docs: 4 }],
+        },
+      }),
+    );
+    expect(lines).toContain(
+      "| guide | 10 | Folder name (6), Rule 1 in .tulis/config.yaml: docs/how-to/\\*\\* (4) | Docs of this type |",
+    );
+  });
+
+  it("says the same words for a decided convention with no winner", () => {
+    const report = baseReport({
+      repo: {
+        docs: 10,
+        commonSections: [],
+        dimensions: [dimension("ui.format", "convention", undefined, 0, [])],
+      },
+    });
+    const text = renderReportMarkdown(report, { now: NOW });
+    expect(text).toContain("| UI label format | No clear style |");
+  });
+
+  it("uses the plural for three checks left out", () => {
+    const tooFewDimension = (name: string): ReportDimension =>
+      dimension(name, "too-few-docs", undefined, 0, []);
+    const report = baseReport({
+      repo: {
+        docs: 10,
+        commonSections: [],
+        dimensions: [
+          tooFewDimension("heading.case.h1"),
+          tooFewDimension("heading.end-punct"),
+          tooFewDimension("ui.format"),
+        ],
+      },
+    });
+    expect(renderReportMarkdown(report, { now: NOW })).toContain(
+      "Tulis left out 3 more checks because too few docs use them to tell your style. Run tulis report --format json to see them.",
+    );
+  });
+
+  it("uses the singular for the missing and large file lines and the plural docs", () => {
+    const base = baseReport();
+    const report = baseReport({
+      totals: { ...base.totals, nonEnglish: 2, tooLarge: 2, missing: 1 },
+      evidenceUnavailableDocs: 2,
+    });
+    const text = renderReportMarkdown(report, { now: NOW });
+    expect(text).toContain("- 2 docs not in English");
+    expect(text).toContain("- 2 files over the size limit");
+    expect(text).toContain("- 1 file missing from this copy of the repo");
+    expect(text).toContain("- 2 docs Tulis couldn't use for examples");
   });
 });

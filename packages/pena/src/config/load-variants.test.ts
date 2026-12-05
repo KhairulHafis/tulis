@@ -113,8 +113,8 @@ describe("loadVariants", () => {
     expect(error.file).toBe(VARIANTS_FILE);
     expect(error.issues).toHaveLength(1);
     expect(error.warnings).toHaveLength(1);
-    expect(error.message).toContain(`${VARIANTS_FILE} line 3: groups[1].id`);
-    expect(error.message).toContain(`${VARIANTS_FILE} line 6: Unknown key`);
+    expect(error.message).toContain(`  Line 3: groups[1].id`);
+    expect(error.message).toContain(`  Line 6: Unknown key`);
   });
 
   it("throws with the line for invalid YAML", async () => {
